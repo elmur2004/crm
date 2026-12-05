@@ -3,6 +3,11 @@ import { db } from "@/lib/db";
 /* Deletes all operational rows in FK-safe order. Used by integration tests. */
 
 export async function resetDb(): Promise<void> {
+  /* landing applications — children before parents (the outbox cascades from
+     the application). Independent of every CRM table, so the group's position
+     here is free. */
+  await db.landingLeadDelivery.deleteMany();
+  await db.landingLead.deleteMany();
   /* accounting (ADR-052) — children before parents */
   await db.acctLoanPayment.deleteMany();
   await db.acctLoan.deleteMany();

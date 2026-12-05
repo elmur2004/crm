@@ -1003,3 +1003,260 @@ model VaultTask {
   @@index([employeeId, status, deadline])
   @@index([company, archived])
 }
+
+/* ======================= LANDING APPLICATIONS (ADR pending) ==================
+   The ByteForce marketing landing pages ("/content", "/agencies", "/branding")
+   submit APPLICATIONS. An application is NOT a CRM lead yet, and these two
+   tables exist precisely to keep those two things from being confused:
+
+   1. A `Lead` row is something the company has ACCEPTED into a pipeline: it has
+      a brand, an owner bucket, a stage, a sales rep, a history. An application
+      has none of that and may never earn any of it — the routing table sends a
+      good share of them to `not_fit` or `later`, and writing those into `Lead`
+      would pollute every board, every metric and every To-Do projection in the
+      product with traffic nobody qualified.
+
+   2. An application carries a CONTEXT THAT MUST BE FROZEN AT SUBMISSION TIME
+      and that `Lead` has nowhere to put: which offer/copy/form version the
+      visitor actually saw, which privacy text he actually consented to, the
+      exact price, currency and entry threshold that were on his screen
+      (`frozenPriceContext`), and where he came from (`attribution`). All of
+      those change when marketing ships the next variant. If they were read back
+      live, a lead opened in six months would be answered about a page that no
+      longer exists — so they are stored as values, once, and never recomputed.
+      This is the WonInfo / Statement.closerLabel instinct applied to consent.
+
+   3. The CRM is therefore a DELIVERY DESTINATION, not the source of truth for
+      applications. `LandingLeadDelivery` is the outbox that carries one across,
+      and the destination is deliberately a SEAM: the founder will specify what
+      the CRM integration actually does (which brand, which owner bucket, which
+      stage, which fields map where, and whether a `manual_review` row crosses
+      at all). Until he does, this side can be built, tested and shipped without
+      guessing — and a second destination later (a notification, a sheet, an
+      email) is a new `destination` string rather than a new subsystem.
+
+   Every enum-like column is a String with the union named beside it, the house
+   convention since the V2 schema. ============================================ */
+
+model LandingLead {
+  /* ONE submitted application from ONE landing page. The id IS the lead_id the
+     pages, the thank-you screen and the outbox all quote. */
+  id            String @id @default(cuid())
+  /* the browser's IDEMPOTENCY KEY for one attempted submission — minted before
+     the POST and reused on every retry of it, so a double tap, a flaky phone
+     network or a re-POSTed form lands exactly one row. UNIQUE is the mechanism;
+     the route reads the existing row back and answers as if it had just written
+     it. Deliberately NOT a natural key (whatsapp, email): a person applying
+     twice on purpose, for two different offers, is a legitimate second row. */
+  submissionKey String @unique
+
+  /* WHAT HE SAW, frozen. offer = content | agencies | branding. The four
+     versions are the exact variants rendered to him; `privacyVersion` is the
+     consent record — which privacy text he agreed to, not which one is current. */
+  offer          String
+  offerVersion   String
+  copyVersion    String
+  formVersion    String
+  privacyVersion String
+
+  /* market = egypt | gulf | other · currency = EGP | USD (ADR-018's piaster
+     rule does not reach here: no money is stored, only the band he picked and
+     the context he was shown). */
+  market   String
+  currency String
+
+  /* WHAT HE ANSWERED. `needDetail` is the production need the offer supports
+     and is what step 1 of the routing table reads; `needNote` is his own words
+     beside it. `budgetBand` is a BudgetBand id (the unknown band is the literal
+     "unknown", which routes to manual_review rather than to a guess).
+     timing = within_30_days | 31_90_days | later | exploring ·
+     decisionRole = owner | joint | representative | researching ·
+     decisionPath = decision_maker_can_join | internal_process_to_confirm, and
+     it is NULL whenever the role did not raise the question. */
+  needDetail   String?
+  needNote     String?
+  budgetBand   String
+  timing       String
+  decisionRole String
+  decisionPath String?
+
+  /* THE PRICE CONVERSATION. `priceSeen` records that the page actually showed
+     him a number before he answered — without it, `interest` is an opinion
+     about nothing. interest = monthly | pilot | trial_brief | brand_identity |
+     full_brand | custom. The two pilot columns are the content offer's scope
+     question and feed routing step 7; `pilotFeeAffordable` is NULLABLE on
+     purpose — unasked and "no" are different answers. */
+  priceSeen          Boolean
+  interest           String?
+  pilotRequested     Boolean  @default(false)
+  pilotFeeAffordable Boolean?
+
+  /* WHO HE IS. `whatsapp` is the required channel (the sales team works in it);
+     email is optional, because demanding both costs completions and the one
+     number is enough to answer an application. */
+  name        String
+  company     String
+  companyLink String?
+  whatsapp    String
+  email       String?
+
+  /* CONSENT, kept as two separate facts because they are two separate
+     permissions. `requestContact` is "answer this application" — the reason he
+     filled the form in. `marketingOptIn` is "and send me other things", and it
+     DEFAULTS TO FALSE: an unticked box is a no, and the only safe default for a
+     permission is the one whose wrong guess is merely a lost newsletter
+     (PushSubscription / CalendarEvent.shared reasoning). */
+  requestContact Boolean
+  marketingOptIn Boolean @default(false)
+
+  /* THE DECISION. route = qualified | manual_review | later | not_fit ·
+     routeReason = service | timing | market | budget | budget_unknown |
+     decision_path | pilot_scope, and it is NULL exactly when the route is
+     `qualified` — there is no reason to record for a yes.
+     `routeSource` says WHO decided, and defaults to "server" because the
+     server's own qualification is the only thing that may write a route at
+     submission time: a route posted by the page would be a route the visitor
+     could choose for himself. */
+  route       String
+  routeReason String?
+  routeSource String  @default("server")
+
+  /* THE HUMAN OVERRIDE. A reviewer may correct a route — most of the honest
+     work is in `manual_review` — and when he does, the correction is AUDITED:
+     the reason he typed, who he was, and when. `reviewNote` is required by the
+     service rather than by the column, for the reason LostInfo is a child
+     record: a route changed with no stated reason is a route nobody can defend
+     six months later.
+     `reviewedById` is a User id but DELIBERATELY NOT A FOREIGN KEY. These two
+     tables are free-standing by design (point 3 above): the landing side must
+     never be able to block or cascade from a CRM account deletion, and an
+     application reviewed by somebody who has since left still has to say so. */
+  reviewNote   String?
+  reviewedById String?
+  reviewedAt   DateTime?
+
+  /* JSON, both of them (the house precedent: UndoEntry.payload,
+     LeadComment.mentions, VaultTask.resultLinks).
+
+     `frozenPriceContext` — the exact price, currency and entry threshold that
+     were ON HIS SCREEN. The sales team opens this row to have a conversation
+     about a number he was quoted, so the number must be the one he saw and not
+     the one the current config would compute. Required: a submission that
+     cannot say what it showed him is not a usable application.
+
+     `attribution` — first_touch, last_non_direct_touch, landing_variant.
+     Defaults to "{}" rather than NULL, because direct traffic with no campaign
+     is a real and extremely common answer and an empty object states it. */
+  frozenPriceContext String
+  attribution        String @default("{}")
+
+  /* THE CALL. bookingStatus = none | pending_verification | confirmed |
+     canceled | unmatched, defaulting to "none" — most applications never book.
+     `unmatched` is the state this product actually has to survive: a scheduling
+     provider's webhook arriving for an invitee no row can be tied to. It is
+     RECORDED rather than dropped, so a booked call is never lost in silence.
+     The provider's ids are kept apart from our own `bookingId` so a reschedule
+     (a NEW provider event for the same person) stays traceable to the one it
+     replaced via `bookingRescheduledFromId`. `bookingTimezone` is the invitee's
+     own zone: the instant is stored UTC like everything else here, but
+     "09:00 his time" is what the confirmation has to read back to him. */
+  bookingStatus            String    @default("none")
+  bookingId                String?
+  bookingProviderEventId   String?
+  bookingProviderInviteeId String?
+  bookingScheduledAt       DateTime?
+  bookingTimezone          String?
+  bookingRescheduledFromId String?
+
+  deliveries LandingLeadDelivery[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /* The review queue and the per-offer funnel are the only two lists anybody
+     opens, and both are "this bucket, newest first" — so each leads with its
+     bucket and carries createdAt as the ordering column (the ADR-081 shape).
+     `bookingStatus` answers the scheduling sweep over `pending_verification`
+     and `unmatched`, which is a tiny slice of the table. The two contact
+     indexes serve the one question a human asks out loud — "has this person
+     applied before?" — which is asked by number far more often than by
+     address, so both exist. */
+  @@index([route, createdAt])
+  @@index([offer, createdAt])
+  @@index([bookingStatus])
+  @@index([email])
+  @@index([whatsapp])
+
+  /* ONE PROVIDER IDENTIFIER, ONE APPLICATION — and this is a SECURITY control,
+     not a hygiene index. The identifiers arrive from a BROWSER (the scheduling
+     embed's postMessage), and the invitee uuid is the one inside the
+     cancel/reschedule link of the provider's own confirmation e-mail: a
+     forwarded mail is enough to learn somebody else's. Without these two
+     indexes a second application could write the first one's ids onto itself,
+     and the next genuinely-signed `invitee.created` would confirm the WRONG
+     row — the attacker holding the victim's real appointment time while the
+     person who actually booked stayed `pending_verification`.
+
+     UNIQUE IS CORRECT EVEN THOUGH NULL IS THE COMMON CASE: Postgres treats
+     NULLs as DISTINCT in a unique index (the default, `NULLS DISTINCT`), so the
+     thousands of applications that never book do not collide with one another.
+     A filtered `WHERE ... IS NOT NULL` index would behave identically here and
+     cannot be expressed in Prisma, so it would leave permanent drift that a
+     later `prisma migrate dev` could "correct" by DROPPING the guard.
+
+     It also buys the matcher `findUnique` instead of `findFirst`: there is
+     exactly one row to find, so there is no "first row wins, order unspecified"
+     left for anybody to race. The event type the landing pages book is a 1:1
+     call — one invitee per event — which is what makes the event-id column a
+     one-to-one key as well. */
+  @@unique([bookingProviderEventId])
+  @@unique([bookingProviderInviteeId])
+}
+
+model LandingLeadDelivery {
+  /* THE OUTBOX. One row per delivery JOB: "this application still has to reach
+     that destination". It exists because the submission must not depend on the
+     destination being up — the visitor's POST writes the application and the
+     job, commits, and answers him. Delivery is a separate, retried, auditable
+     step, so a CRM that is down, slow, or not yet specified can never cost the
+     company a lead somebody had already typed in.
+
+     `destination` is a plain string ("crm" today) — the seam, again. A second
+     destination is a second ROW, never a second column. */
+  id          String      @id @default(cuid())
+  leadId      String
+  lead        LandingLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  destination String
+
+  /* status = pending | delivered | failed | abandoned. `failed` is retryable
+     and `abandoned` is the honest terminal state after the attempts run out —
+     NOT a quiet `delivered`, because the whole point of an outbox is that a
+     lead which never arrived can be found and carried across by hand.
+     `attempts` + `nextAttemptAt` are the backoff (the worker claims rows whose
+     status is retryable and whose nextAttemptAt has passed), and `lastError`
+     keeps the destination's own words so a failure is diagnosable without
+     having to still have the logs. */
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime
+  lastError     String?
+  deliveredAt   DateTime?
+
+  /* the id the DESTINATION gave the record it created. This is what makes a
+     redelivery an UPSERT instead of a duplicate: a worker that crashed between
+     the destination's write and our own commit retries, finds this already set,
+     and updates the record it made last time rather than minting a twin. */
+  externalId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /* IDEMPOTENCY at the table level: one job per destination per lead. A
+     replayed submission (same submissionKey) therefore cannot enqueue a second
+     delivery, and neither can a worker that re-reads its own queue. */
+  @@unique([leadId, destination])
+  /* the worker's ONLY query — "retryable jobs that are due, soonest first" —
+     and it has to stay cheap as `delivered` rows accumulate for ever, which is
+     exactly what leading with status buys. */
+  @@index([status, nextAttemptAt])
+}

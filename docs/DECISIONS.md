@@ -10528,3 +10528,43 @@ Every plan and every `UPDATE` is gated on `"ownerUserId" IS NULL`, and the log i
 - Status: Accepted. **Needs founder confirmation:**
   1. "Called main" read as **Mine**, with the control labelled **Showing** and opening on **Everyone** until he picks; after that it remembers. Should it open on Mine instead?
   2. "The entire CRM" read as the whole **board**. Should the same choice also filter Leads, To-Do and Calendar?
+
+## ADR-110 — 2026-12-05 — THE LANDING PAGES MOVE TO THE COMPANY WEBSITE; THE CRM KEEPS ONLY THE RECEIVING END: a public intake (`POST /api/landing/lead`, the booking hand-off), the `LandingLead` + `LandingLeadDelivery` tables, and a CORS rule that lets only the website's origins send from a browser
+
+- Context:
+  - **What existed.** The ByteForce marketing landing pages (`/content` Arabic, `/agencies` English, `/branding` Arabic, plus `/privacy`), built to `LANDING_BRIEF.md` from 13 October, lived in this working tree but were never pushed: the founder kept them local on every push since ("push everything but the landing pages"). They are a full stack:
+    - the pages, components and copy (`src/app/(landing)`, `src/components/landing`, `src/content/landing`);
+    - a public submit route that validates, rate-limits, recomputes the routing decision on the server and freezes the price context the visitor saw;
+    - two tables (`LandingLead`, `LandingLeadDelivery`), a delivery outbox and its admin drain;
+    - a Calendly booking hand-off (session exchange, webhook, staff verification).
+  - **The request**, verbatim (2026-12-05): *"can you push just the landing pages here in a different branch https://github.com/Muhamedsafwat/byteforce-v2"*. That repository is the company website (www.byteforceinc.com): Next.js 15, Tailwind v3, **no database**.
+  - The form saved each application into this app's database, so a straight copy had nowhere to send applications. Asked where they should go, the founder chose **"To the CRM"**: the pages go to the website, and each application is sent to this CRM, where the receiving end is already built and tested.
+- Decision:
+  1. **The split.**
+     - **The website** (branch `landing-pages` of `Muhamedsafwat/byteforce-v2`) gets the pages, components, copy, styles and their unit tests.
+     - **This app** gets only the receiving end:
+       - `src/app/api/landing/{lead,booking/session,booking/verify,booking/webhook,deliver}`;
+       - `src/lib/landing/{lead-schema,lead-storage,qualification,outbox,booking,types,cors}`;
+       - `src/content/landing/{offers,form}.ts`, the two files the server reads money and form rules from;
+       - the two tables (migrations `20261205120000_landing_leads`, `20261205120100_landing_booking_identity`);
+       - the backup and test-reset entries for them.
+     - **None of the pages** is served by this app. `next.config.ts`'s landing stage banner and font-cache header, `e2e/landing.spec.ts`, the fonts and `LANDING_BRIEF.md` stay out of this repository (the brief goes to the website).
+  2. **CORS, in one file (`src/lib/landing/cors.ts`).** The two public endpoints are now called cross-origin.
+     - **Allowed:** `https://www.byteforceinc.com` and `https://byteforceinc.com` are built in. `LANDING_ALLOWED_ORIGINS` (comma-separated exact origins) adds to them, for example a preview deployment. Outside production, `http://localhost:*` and `http://127.0.0.1:*` are allowed too.
+     - **The answer:** an allowed origin gets `Access-Control-Allow-Origin: <that origin>` on **every** answer (201, 400, 429 and errors), so the page can show the server's message. There is never `Allow-Credentials`, and the pages send no cookies.
+     - **A foreign page is refused.** A request whose `Origin` is neither allowed nor this app's own host gets 403 `origin_not_allowed` **before the body is read**: no row, no booking session, no rate-limit window spent. CORS alone would only stop a foreign page *reading* the answer, and a `text/plain` "simple" request skips the preflight, while the route parses JSON whatever the content type.
+     - **No `Origin` at all** (a server, curl, the integration tests) is judged by the route's existing rules: the strict schema, the limiter and the honeypot.
+     - `OPTIONS` answers the preflight: 204, with the headers only for an allowed origin.
+  3. **The migrations are renamed** from `20261013…` to `20261205…`, so they sort after production's latest (`20261108120000_assigned_leads_only`). They were never applied outside a developer machine. Both are additive: two new tables and their indexes, and no existing table is touched.
+  4. **Copy drift is a known seam.** `offers.ts` and `form.ts` now exist in both repositories. The server keeps its own copy on purpose: money, bands and form limits are never taken from the browser. A change to prices, bands, versions or form fields therefore has to land in **both**, or the server rejects or records a mismatch (lead-schema.ts rule 3). The website's `LANDING.md` says so.
+  5. **What an application becomes is still the founder's call.** It is stored and backed up. **No CRM screen shows `LandingLead` rows yet**, and the outbox's `crm` destination is the documented seam (`outbox.ts`): which brand, owner bucket and stage, and whether a `manual_review` row crosses at all. Nothing in this ADR turns an application into a `Lead`.
+- Alternatives considered:
+  - **The website keeps the applications** (its own database and tables). Not chosen by the founder: the website has no database, and the sales team works in the CRM.
+  - **Pages only, form disconnected.** Not chosen: a landing page whose form goes nowhere cannot take paid traffic. The brief also forbids simulating a successful submission.
+  - **Serving the pages from the CRM** (crm.byteforceinc.com/content). This was the local build's shape. The founder has kept the pages out of the CRM, and they belong on the company's own domain.
+  - **CORS without the 403.** Not taken: it leaves a cross-site `text/plain` post writing rows.
+  - **Keeping the October migration names.** `prisma migrate deploy` would very likely still apply them, but nothing tests an out-of-order deploy. A sortable name removes the question.
+- Resolves: none. LANDING_BRIEF.md (now in the website repository) is the landing pages' own spec. SPEC.md does not cover them.
+- Status: Accepted. **Needs founder confirmation:**
+  1. **What an application becomes in the CRM.** Which board, brand, owner and stage, and whether `manual_review`, `later` and `not_fit` applications cross at all. Until then they are stored, backed up and invisible in the CRM's screens.
+  2. **The Lama Sans licence.** The font files stay out of both repositories (`public/brand/byteforce/fonts/.gitignore`). Until the licence is confirmed, the website's pages show the fallback face.

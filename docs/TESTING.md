@@ -8482,3 +8482,105 @@ The 3 skipped vitest cases are the same three as Runs 108–110.
 - **Production.** It goes live with the next deploy. The switch is behind a session, so there is no anonymous probe for it.
 - **Screenshots.** The brand audit read the code and the tokens.
 - **The sweeps cover only the B-Systems board's switch.** qa-sweep's "B-Systems admin" case signs in as the admin and loads `/b-systems/crm`, with the switch, at six widths: clean console, no horizontal overflow. Its ByteForce sweep signs in as a teammate who is not the admin, so the ByteForce switch was not swept for overflow. `board-person.spec.ts` drives it at the default desktop size only.
+
+## Run 112 — 2026-12-05 — ADR-110: the landing intake in the CRM, the pages on the website, tested together
+
+### Production: aacb144 (ADR-109) is live
+
+- **Probe:** anonymous `GET /login`, then each CSS chunk it links, grepped for `person-switch`.
+- **2026-11-18 19:05Z:** still absent after the 8-hour watch (96 five-minute checks).
+- **2026-12-03:** present (`/_next/static/chunks/18hvgf646t5rs.css`: 2 matches). `/api/health`: `ok: true`, `schemaCurrent: true`, `pendingMigrations: []`.
+
+### Where
+
+- **The CRM:** a fresh `git worktree` at `aacb144`, with the push set copied in. It has:
+  - tracked files only;
+  - a REAL `npm ci` (`added 314 packages in 29s`), no junctions;
+  - a dummy `DATABASE_URL` and a throwaway `AUTH_SECRET`;
+  - one new migration pair (`20261205120000_landing_leads`, `20261205120100_landing_booking_identity`).
+- **The website:** a clone of `Muhamedsafwat/byteforce-v2` at `origin/main` (`378f24c`), branch `landing-pages`, with `npm ci` (npm 10.9.2) from the new lockfile.
+
+### New tests (CRM)
+
+| Where | Tests | What they pin |
+|---|---|---|
+| `src/lib/landing/cors.test.ts` (new) | 10 | The allowlist:<br>- the two built-in origins;<br>- equality only (`.evil.test` suffix, `http:`, another port, `null` all refused);<br>- `LANDING_ALLOWED_ORIGINS` adds exact origins and drops junk;<br>- localhost only outside production.<br>The headers: exact origin, no credentials, `Vary`, and a 204 preflight.<br>The 403 for a foreign page.<br>Same-origin through `x-forwarded-host`.<br>The handler never runs for a foreign page, and every answer (a 429 with `Retry-After`) is stamped. |
+| `src/lib/landing/cors.integration.test.ts` (new) | 7 | Through the REAL route handlers and database:<br>- from `https://www.byteforceinc.com`, 201, one row, a readable answer;<br>- a 400 is readable too;<br>- from `https://evil.test`, 403 and zero rows, for JSON and for a `text/plain` simple request;<br>- no `Origin`, 201;<br>- the preflight for the website and not for a foreign page;<br>- the booking session refuses a foreign page and lets the website read even a failed exchange. |
+
+The landing tests that came with the intake (`booking`, `booking.integration`, `lead-storage.integration`, `outbox.integration`, `qualification`) run in this repo for the first time.
+
+### Clean gate (CRM)
+
+| Check | Result (verbatim) |
+|---|---|
+| `npx prisma generate` | `Generated Prisma Client (7.9.1)` |
+| `npx tsc --noEmit` | `tsc exit 0` |
+| `npx vitest run src/lib/landing src/content src/lib/services` | `Test Files  1 failed \| 58 passed (59)` / `Tests  1 failed \| 1087 passed (1088)` |
+| `npx vitest run` (full) | `Test Files  1 failed \| 102 passed (103)` / `Tests  1 failed \| 2247 passed \| 3 skipped (2251)` |
+| `npx vitest run src/lib/landing/cors*.ts` | `Tests  17 passed (17)` |
+
+**The one failure is BUG-014, the known ordering flake**, not this change.
+- **What:** `prospect-stages-migration.integration.test.ts`. It first failed on the `pendingUndoFor` label, then (in the full run and two focused re-runs) on `:466` "importBackup's normalisation matches the shipped SQL".
+- **The diff:** every row present on both sides, `agent won` and `partner following_up` swapped. This is exactly BUG-014's recorded symptom, first seen on an unchanged tree on 2026-08-29.
+- **Focused re-runs:** failed, failed, passed, with nothing changed in between.
+- **Why not this change:** it only adds two models to `backup.ts`'s list. The two swapped rows are activity-log entries written in one transaction, and the test reads them back with no `orderBy` tie-break.
+
+### Together: the website's pages, posting cross-origin to the CRM
+
+**Setup.** A local-only config (`playwright.website.config.ts` and `e2e-website/`, not committed):
+- the CRM built and started on :3100 against the per-run e2e Postgres (migrated and seeded), with `LANDING_ALLOWED_ORIGINS=http://localhost:3200`;
+- the website built with `NEXT_PUBLIC_LANDING_API_ORIGIN=http://localhost:3100` and started on :3200;
+- `e2e/landing.spec.ts` (the landing pages' own browser suite, still local) run with `baseURL` on the website.
+
+**Every application crossed origins in a real browser**, and the CRM's rows were read back through `pg`.
+
+| Check | Result (verbatim) |
+|---|---|
+| `npx playwright test -c playwright.website.config.ts` | `1 failed` / `11 passed (1.4m)` |
+
+**The one failure is the test's CRM tail, expected on the website.**
+- **What failed:** `landing.spec.ts:410`.
+- **Why:** after its landing checks pass, it opens `/login` on the same base URL, to prove "the CRM still works". The website has no `/login`, so it answers `Expected: 200 Received: 404`.
+- **Everything before line 435 passed:** all three routes, their lang and dir, and a clean console.
+
+**The 11 that passed:**
+- overflow at 360px and 390px;
+- price and CTA without playing a video;
+- the market's money consistent across hero, packages and bands;
+- the form's two steps and its errors;
+- no-website and marketing opt-out;
+- **five applications routed by the server, checked on screen and in the row**;
+- no calendar before qualification;
+- the retry of a committed-but-lost attempt is ONE row;
+- a tampered route loses to the server's;
+- no contact data in storage, cookies or the URL;
+- a forged postMessage does not confirm a booking.
+
+### The port is faithful: geometry, original against website
+
+- **Compared:** the original pages served by the CRM's dev server (production mode) against the website's production build (production mode).
+- **Method:** a node script with Playwright's Chromium (`compare-landing.cjs`, scratch, not committed), at 1280×800 and 390×844. For every element in `<body>` it compares the tag and classes, the rounded box, and 11 computed styles (font family, size, weight and line height, colour, background, margin, padding, border, display).
+- **Result:** `/content`, `/agencies`, `/branding` and `/privacy` at both sizes give **0 key, 0 box and 0 style differences**, with equal element counts (316, 371, 277, 65) and equal page heights. Verbatim: `IDENTICAL`.
+
+### The website branch
+
+| Check | Result (verbatim) |
+|---|---|
+| `npx vitest run` | `Test Files  10 passed (10)` / `Tests  297 passed (297)` |
+| `npx tsc --noEmit` | `tsc exit 0` |
+| `npx next build` (default) | `BAKED MODE: production-safe` … `✓ Compiled successfully`, 14 static pages, `/content` `/agencies` `/branding` `/privacy` `○` |
+| `next start`, curl | site pages `lang="en"`, the site stylesheet only; landing pages `lang="ar" dir="rtl"` (`/content`, `/branding`, `/privacy`) and `lang="en" dir="ltr"` (`/agencies`), the landing stylesheets only; `/nope` 404 |
+| build with no font files | `content.html` carries 0 Lama Sans preloads |
+
+**Fixed on the way** (website only):
+- `(site)/layout.tsx`'s stylesheet path;
+- `icon.svg` refused by Next 15's loader while it began with a comment;
+- one `=== false` narrowing under `strict: false`;
+- the contrast test's tokens path;
+- `vitest.config.mts` (the ESM warning).
+
+### NOT RUN
+
+- **Production, for this push.** The CRM side goes live with the next deploy. The anonymous probe will be `OPTIONS /api/landing/lead` with `Origin: https://www.byteforceinc.com`: today a 404 or 405, then a 204 with `Access-Control-Allow-Origin`.
+- **The website's deploy.** A branch, not merged. Its host and preview origins are unknown here.
+- **Screenshots.** The geometry comparison above stands in for them.

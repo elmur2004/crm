@@ -124,6 +124,22 @@ const MODELS = [
   "acctLoan",
   "acctLoanPayment",
   "acctTarget",
+  /* landing applications — the marketing pages' own tables, parent then child.
+     They reference NOTHING in the CRM (`reviewedById` is deliberately not a
+     foreign key), so their position in this list is free; they sit last because
+     they are the newest section and nothing above them can point at them.
+     `landingLeadDelivery` is directly after its only parent, and deletes run
+     reversed, so the outbox clears before the applications it cascades from.
+     NO restore twin for either: both are brand-new tables with no legacy shape
+     to repair, and a backup taken before today simply has no such key, which
+     the `?? []` missing-table rule already handles.
+     They ARE backed up, and that is the point of ADR-084's diff: an application
+     carries the consent and the frozen price context the sales conversation
+     depends on, and an undelivered outbox row is a lead that has not reached
+     the CRM yet — losing either to a restore would lose work nobody could
+     reconstruct. */
+  "landingLead",
+  "landingLeadDelivery",
 ] as const;
 type ModelName = (typeof MODELS)[number];
 

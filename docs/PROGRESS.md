@@ -7265,3 +7265,70 @@ TESTING Run 111: the clean-worktree gate and re-gate on the pushed set.
 
 - The landing work and the four never-committed files, as before.
 - **The landing work's ADR number is now ADR-110 or later.** Its `next.config.ts` comment still cites ADR-086.
+
+## 2026-12-05 — ADR-110: the landing pages go to the company website; the CRM keeps the receiving end
+
+**Founder, verbatim:**
+- *"open the landing page here locally"* (2026-12-03).
+- *"can you push just the landing pages here in a different branch https://github.com/Muhamedsafwat/byteforce-v2"* (2026-12-05).
+
+Asked where the form should send once the pages are on the website, which has no database, he chose **"To the CRM"**.
+
+### Production
+
+- **aacb144 (ADR-109, the "Showing" switch) is live.** It was not live after the 8-hour watch on 2026-11-18. It was found live on 2026-12-03 by the `.person-switch` CSS probe, with health `schemaCurrent: true` (TESTING Run 112). The founder was told.
+
+### Done
+
+- **The local preview (2026-12-03).** The dev server served `/content`, `/agencies` and `/branding` (all 200) and opened them in his browser.
+- **The website: branch `landing-pages` on `Muhamedsafwat/byteforce-v2`**, from `main` at `378f24c`.
+  - **Added:** the four pages, their components, copy, styles and 10 test files (297 tests), plus `vitest`.
+  - **Reorganised:** the site's own pages moved into a `(site)` route group, so each group has its own root layout. No URL changed.
+  - **`next.config.mjs` became `next.config.ts`.** The site's own settings are kept, and the landing stage banner and font-cache header are added.
+  - **The form posts to `https://crm.byteforceinc.com`** (`src/lib/landing/endpoints.ts`; `NEXT_PUBLIC_LANDING_API_ORIGIN` overrides it at build time).
+  - **The fonts are not pushed** (licence, as in this repo). The preload switches itself on when the files are present at build time.
+  - **`LANDING.md`** is the handoff for the website's developer.
+- **The CRM: the receiving end only.**
+  - **Added:** the five `/api/landing/*` routes, the server modules, `offers.ts` and `form.ts`, the two tables (migrations renamed to `20261205…`), and their backup and test-reset entries.
+  - **`src/lib/landing/cors.ts`.** The website's two origins are built in, and `LANDING_ALLOWED_ORIGINS` adds more. A foreign page gets 403 before the body is read, and every answer is readable by the website.
+  - **Not added:** the pages, `next.config.ts`'s landing part, `e2e/landing.spec.ts`, the fonts and `LANDING_BRIEF.md`. They stay local here; the brief went to the website.
+- **Docs:**
+  - DECISIONS ADR-110;
+  - IMPLEMENTATION (five gotchas);
+  - CHANGELOG;
+  - TESTING Run 112;
+  - this entry.
+
+### Verified
+
+TESTING Run 112:
+- **The CRM gate:** the full vitest run has 2,247 passed, 3 skipped and 1 failed. The failure is BUG-014, the known ordering flake.
+- **The website gate:** vitest, tsc and next build.
+- **The two together:** the landing browser suite ran on the website, posting cross-origin to a test CRM. 11 passed; the 12th fails only on its CRM `/login` tail.
+- **A geometry comparison** of the CRM's original rendering against the website's: identical on all four pages at two sizes.
+
+### Next steps
+
+1. **After the CRM deploy,** probe `OPTIONS /api/landing/lead` with `Origin: https://www.byteforceinc.com`: a 204 with `Access-Control-Allow-Origin` means the intake is live.
+2. **When the founder answers question 1 below,** build the `crm` outbox destination (`outbox.ts`'s documented seam) and a CRM view of applications.
+3. **On this machine's dev database,** the October-named landing migrations, if they were applied, need `prisma migrate resolve` for the new names (IMPLEMENTATION, gotcha 4).
+4. BUG-034, BUG-035 and BUG-036 (carried).
+
+### Blockers
+
+- None in the repo. Uploads still need the founder's persistent volume and `UPLOADS_DIR` (BUG-004).
+
+### Needs founder confirmation
+
+**New this session: two (ADR-110).**
+1. **Where applications appear in the CRM:**
+   - which board, owner and starting stage each page's applications get;
+   - whether `manual_review`, `later` and `not_fit` applications cross at all.
+
+   Until then they are stored and backed up, and no CRM screen shows them.
+2. **The Lama Sans licence:** may ByteForce serve the font files from its own website? Until then the pages use the fallback face.
+
+**Carried, unchanged:**
+- the two from 2026-11-17 (ADR-109: open on Mine? filter Leads, To-Do and Calendar too?);
+- the five from 2026-11-15 (ADR-105 ×3, ADR-108 ×2);
+- the older ones.

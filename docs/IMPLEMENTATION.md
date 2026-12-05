@@ -4730,3 +4730,16 @@ lead to a non-admin through the CRM.
    the rule is spelled `.person-switch .person-switch-select`.
 
 - Last updated: 2026-11-17 (ADR-109)
+
+## The landing intake, split from its pages: five gotchas (2026-12-05, ADR-110)
+
+1. **CORS does not stop a cross-site write; the 403 does.** A browser sends a `text/plain` POST cross-origin with no preflight, and the lead route parses the body as JSON whatever the content type. Answering with no `Access-Control-Allow-Origin` only hides the *response* from the foreign page; the row is still written. So `withLandingCors` refuses a foreign `Origin` with 403 **before** the handler runs (`cors.integration.test.ts` posts both content types from `https://evil.test` and counts zero rows). A request with no `Origin` is not a browser on someone else's page and goes through to the route's own rules.
+2. **Wrap the handler, do not stamp the success path.** The route answers from about ten places (201/200, 400, 413, 429, and `handleRoute`'s JSON for a thrown error). The page must be able to read all of them, or a throttled visitor sees "network error" instead of "try again shortly". `withLandingCors` re-wraps whatever came back and copies its headers (`Retry-After`, `Cache-Control`), so no answer path can miss the CORS headers.
+3. **Same-origin needs the forwarded host.** Behind the host's proxy, `Host` is the internal one, so "is this this app's own origin" compares the `Origin` host with `x-forwarded-host` first, then `host`. Without it, a same-origin call through the proxy would read as foreign.
+4. **Migration names sort, and these were older than production's latest.** The two landing migrations were written on 2026-10-13, before `20261108120000_assigned_leads_only` reached production. They were renamed to `20261205…` before their first push. They had only ever been applied to a developer database, and the second file's comment that named the first was updated with it.
+   - **Local consequence:** a dev database that applied the October names will see two unknown applied migrations and two new pending ones that fail on "already exists". On that machine, resolve them with `prisma migrate resolve --applied <new name>` for both, or reset the dev database.
+5. **The website half has its own traps** (they are in that repo's `LANDING.md`):
+   - Next 15's icon loader cannot size an SVG that starts with a comment (`icon.svg` was moved inside `<svg>`).
+   - The website's `strict: false` does not narrow `!x.ok` on a boolean-discriminated union (one `=== false` in `tracking.ts`).
+   - Tailwind v3's PostCSS plugin claims `@layer base`, so the vendored v4 reset sits in a layer named `landing-base`.
+   - npm 10.9.2 crashes adding vitest to that lockfile; npm 11 does not, and npm 10's `npm ci` then installs it fine.

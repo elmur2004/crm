@@ -2953,3 +2953,40 @@ You asked for a button at the top of both CRMs, for the admin only, to show your
 - **Three reviews.**
   - **Design:** the "Show everyone's leads" button was too small to tap on a phone. Fixed.
   - **Rules:** no way was found for anyone to see more than before. The reviews did find two problems after a search moved you between companies: choosing a person there didn't take effect, and the first fix sent you back to the other company. Both are fixed and tested.
+
+## 5 December 2026 — The landing pages go to the website; the CRM receives their applications (goes live with the next deploy)
+
+You asked to push just the landing pages to the website repository (byteforce-v2), on a separate branch, and chose that the form should send each application to the CRM.
+
+### On the website: branch `landing-pages`
+
+- **Four pages:**
+  - `/content` (Arabic);
+  - `/agencies` (English);
+  - `/branding` (Arabic);
+  - `/privacy`.
+- **The site's own pages work as before.** Home, About, Services and Contact keep the same addresses and look.
+- **Nothing is live yet.** A branch does not change www.byteforceinc.com until it is merged and deployed.
+- **The website's developer has a short guide, `LANDING.md`,** with what changed, how the form connects to the CRM, and what is left before launch.
+
+### In the CRM: the receiving end
+
+- **The CRM now accepts applications sent from the website** (www.byteforceinc.com and byteforceinc.com) and stores them. A form on any other site is refused.
+- **The pages themselves are not in the CRM.**
+- **Nothing changes on any CRM screen.**
+
+### Questions for you
+
+1. **Where should applications appear in the CRM?** They are saved and backed up, but no CRM screen shows them yet. To turn them into leads, tell me:
+   - which board each page's applications go to;
+   - who owns them;
+   - which stage they start in;
+   - whether "not a fit" and "later" applications should appear at all.
+2. **The Lama Sans font.** Whether ByteForce may serve the Lama Sans font files from its own website is still open, so they were not pushed. Until you confirm, the pages use a standard font. Once you do, the files go in and nothing else changes.
+
+### Checks
+
+- **The CRM:** on a clean copy of exactly what is being pushed, 2,247 automated checks passed, including 17 new ones for the website rule. One older test failed. It is known to fail now and then, is unrelated to this change, and is on the bug list as BUG-014.
+- **The website:** 297 checks pass, and the production build succeeds.
+- **Together:** the landing pages' browser tests ran on the website, with every application sent to a test CRM. 11 of 12 passed, and the outcome screens matched what the CRM saved. The 12th ends by opening the CRM's sign-in page, which the website doesn't have.
+- **They look the same:** on all four pages, at desktop and phone sizes, every element on the website matched the CRM's original in position, size, font and colour.
