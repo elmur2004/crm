@@ -7406,3 +7406,55 @@ TESTING Run 113:
 - the two from 2026-11-17 (ADR-109);
 - the five from 2026-11-15 (ADR-105 ×3, ADR-108 ×2);
 - the older ones.
+
+## 2026-12-11 — The founder confirms the ADR-111–113 decisions
+
+**Founder, verbatim:** *"all decisions confirmed finish and push"*. This replied to the seven decisions listed at the end of the f545065 push report.
+
+### Answered (seven)
+
+1. **ADR-111:** the dashboard opens on All companies.
+2. **ADR-111:** a lead opened in both companies counts as new in each, and a deal won in both counts as two wins.
+3. **ADR-112:** the card's Archive button is one click with no confirm, and Won cards have none.
+4. **ADR-112:** the Leads page keeps its Archived views beside the Archive page.
+5. **ADR-113:** only the admin of both companies may move a lead or also open it.
+6. **ADR-113:** won, agents' and partners' leads cannot be moved; Also open still works for them.
+7. **ADR-113:** twins do not sync contact details.
+
+**Settled with them, as shipped and described to the founder:**
+- "Archive it in itself" read as an Archive page of its own (ADR-112).
+- Move's owner rule: the salesperson is kept when they work in the other company, otherwise the lead arrives unassigned (ADR-113; it is in the CHANGELOG).
+
+### Done
+
+- **No code change.** The confirmed behaviour is what f545065 shipped.
+- **Docs:** this entry and the CHANGELOG note "Your answers".
+
+### Production
+
+- **Probed again (2026-12-11):** both pushes still answer 404 while health is `ok`.
+  - ac53da7: `OPTIONS /api/landing/lead`.
+  - f545065: anonymous `POST /api/b-systems/leads/x/company`.
+- The host has deployed nothing since 2026-12-05.
+
+### Next steps
+
+1. **Probe production after the host deploys:** ac53da7 answers 204, f545065 answers 401.
+2. **Open bugs:** BUG-037, BUG-034, BUG-035, BUG-036 (carried).
+
+### Blockers
+
+- **Outside the repo:** the host's deploys have stalled since 2026-12-05; the founder's hosting panel shows why.
+- **Uploads:** still need the persistent volume and `UPLOADS_DIR` (BUG-004).
+
+### Needs founder confirmation
+
+**Still open from this session: one.**
+- **ADR-113, item 5: a copied partner referral** opens in the other company as a direct lead, so no partner commission is due on that company's deal.
+  - The seven confirmed decisions did not spell this out, so it stays open until asked directly (CHANGELOG, "Your answers").
+
+**Carried, unchanged:**
+- the two from 2026-12-05 (ADR-110: where applications appear; the Lama Sans licence);
+- the two from 2026-11-17 (ADR-109);
+- the five from 2026-11-15 (ADR-105 ×3, ADR-108 ×2);
+- the older ones.

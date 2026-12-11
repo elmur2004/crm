@@ -3035,3 +3035,19 @@ On a lead's page, you (as the admin of both companies) now see two buttons.
 4. **The Leads page still has its "Archived" view.** Keep it, or remove it now that the Archive page exists?
 5. **Moving and opening a lead in the other company is only for you,** as the admin of both. Should anyone else be able to?
 6. **After "Also open", the two leads are separate.** Changing a phone number in one does not change the other. Should it?
+
+## 11 December 2026 — Your answers
+
+You confirmed all of the choices above, so nothing in the CRM changes. It already works the way you confirmed:
+
+- the dashboard opens on All companies;
+- a lead in both companies counts in each;
+- archiving from a card is one click;
+- the Leads page keeps its Archived view;
+- only you can move a lead or open it in the other company;
+- won, agents' and partners' leads can be opened in the other company, but not moved;
+- the two copies don't sync.
+
+### One question left
+
+When you open a **partner's** lead in the other company, the copy there is a direct lead, so the partner earns no commission on that company's deal. Is that right?
