@@ -8584,3 +8584,84 @@ The landing tests that came with the intake (`booking`, `booking.integration`, `
 - **Production, for this push.** The CRM side goes live with the next deploy. The anonymous probe will be `OPTIONS /api/landing/lead` with `Origin: https://www.byteforceinc.com`: today a 404 or 405, then a 204 with `Access-Control-Allow-Origin`.
 - **The website's deploy.** A branch, not merged. Its host and preview origins are unknown here.
 - **Screenshots.** The geometry comparison above stands in for them.
+
+## Run 113 — 2026-12-11 — ADR-111–113: one dashboard, the Archive page, a lead in either company or both
+
+### Production: ac53da7 (ADR-110) is NOT live yet
+
+- **Probe (2026-12-11):** anonymous `OPTIONS /api/landing/lead` with `Origin: https://www.byteforceinc.com` answers **404**. The route does not exist on the server yet.
+- `/api/health`: `ok: true`, `schemaCurrent: true`, `pendingMigrations: []`. The server is up and on the schema it knows; it has not taken the 5 December push.
+- So this push lands behind an undeployed one. Both go live together with the host's next deploy.
+
+### Where
+
+- **Local (D:/CRM, every working-tree file, including the untracked landing leftovers):** the targeted suites while building, then a full run.
+- **The gate:** a fresh `git worktree` at `ac53da7` (origin/main) in the session scratchpad, with the push set copied in and `cmp`-checked. It has:
+  - tracked files only, plus the push set;
+  - a REAL `npm ci`, no junctions;
+  - a dummy `DATABASE_URL` and a throwaway `AUTH_SECRET`;
+  - one new migration (`20261211120000_lead_link_group`).
+
+### New tests
+
+| Where | Tests | What they pin |
+|---|---|---|
+| `src/lib/services/dashboard-merge.test.ts` (new) | 13 | The merge rules on plain objects:<br>- counts and money add;<br>- deltas recomputed, win rate from summed won/lost;<br>- `collect` kept per company;<br>- lists interleaved by time and cut;<br>- one person in both companies is one team row;<br>- the funnel never dips for a missing step;<br>- one part returned as-is; none throws. |
+| `src/lib/services/dashboard.integration.test.ts` | +3 | `dashboardForCompanies` against real rows: the sums equal the parts; each row keeps its brand; one company equals `dashboardFor`. |
+| `src/lib/services/archive.integration.test.ts` (new) | 6 | The Archive page's list:<br>- the admin sees every archived lead of THAT company, unassigned included, and no active one;<br>- everybody else sees only their own;<br>- ByteForce never reads B-Systems';<br>- newest archived first, with owner and date;<br>- search by name, company or number;<br>- unarchive puts it back. |
+| `src/lib/services/lead-company.integration.test.ts` (new) | 23 | The stage map. Refusals. Move both ways, with owner kept or dropped. Undo retired. 404 from the wrong company. Also open: details, link, won lead, done twice. Move refused after a copy. Archived refused. Copy not undoable. **Races:** two copies make one twin; two moves move once; Move and Also open let one happen; a lead won between the check and the write is refused. The route wall: 403 for the B-Systems-only admin, a rep, a both-company rep and a ByteForce teammate; 401 anonymous; 400 for an unknown action. Repeated three times: 23/23 each. |
+| `src/lib/i18n/daily-report-phrases.test.ts` | +7 rows | The six new triggers have wording in both history dictionaries. |
+| `e2e/lead-company.spec.ts` (new) | 2 | Also open lands on the ByteForce twin, linked both ways. Move takes the same id off the B-Systems board and onto ByteForce's. |
+| `e2e/archive.spec.ts` | +1 | Card archive → the card leaves → the Archive page from the menu lists it → Unarchive → back on the board; ByteForce's Archive is its own. |
+| `e2e/dashboard.spec.ts` | rewritten 2 | The tile opens the one dashboard. The Reports menu shows Dashboard and Daily report. The filter has three options and narrows to one company. Both companies' cards appear on one page. Stage bars sum to the total, folded or not. |
+
+Updated for the new shape: `apps.test`, `one-way.test`, `nav.test`, `launcher.integration.test` (the archive page and the reports forward), and the e2e `launcher`, `daily-report`, `device-sweep`, `company-switch` and `qa-sweep` specs (the Archive menu item; the Reports sheet lists Dashboard and Daily report).
+
+### Gate (clean copy)
+
+| Check | Result (verbatim) |
+|---|---|
+| `npx prisma generate` | `Generated Prisma Client (7.9.1)` |
+| `npx tsc --noEmit` | `tsc exit 0` |
+| `npx vitest run` (first copy) | `Test Files  106 passed (106)` / `Tests  2298 passed \| 3 skipped (2301)` |
+| `npx vitest run` (after the spec review's fixes) | `Test Files  106 passed (106)` / `Tests  2303 passed \| 3 skipped (2306)` |
+| `npx playwright test` (first) | `10 failed` / `9 skipped` / `337 passed (41.7m)` |
+| `npx playwright test` (after the fixes below) | `348 passed (39.0m)` / `9 skipped` — 347 of the suite's own plus one throwaway diagnostic spec, deleted before the commit |
+| `npx vitest run` (the final code) | `Test Files  1 failed \| 105 passed (106)` / `Tests  1 failed \| 2302 passed \| 3 skipped (2306)` — the one is a 30s timeout in `bsystems.integration.test.ts` ("deleting a WON lead cascades its whole financial trail"), filed as **BUG-037**: it passed in both earlier full runs, nothing here touches deletion, and the file re-run alone twice gives `Tests  35 passed (35)` |
+
+Locally, before the gate, the full `npx vitest run` on the working tree (with the untracked landing tests too): `Test Files  115 passed (115)` / `Tests  2522 passed (2522)`.
+
+### The first browser run's ten failures, and what each was
+
+- **Four specs archived "Cairo Textiles" by opening it.** `company-inventory`, `fallen-behind` (390px), `company-switch` ×2 and `leads-filters` then could not find it.
+  - **Cause:** the card's new Archive chip wrapped onto its own line at the inline end of a 198px card, exactly under the card's centre. `locator.click()` presses the centre, and so does a thumb. A throwaway diagnostic (`document.elementFromPoint` at each card's centre) returned the Archive button on four of six cards.
+  - **A real bug, not a test artefact.** The button moved to the grip's gutter (`.bcard-archive`, top inline-end corner, 26 x 28px). After the move, the same probe hits `.bcard-chips` or the Call chip on every card, the archive icon sits at 7–35px and the grip starts at 41px or lower.
+- **`zoom` A6** ("the column collapsed to 1.79 cards @ zoom 2"): the wrapped chip made cards taller. Fixed by the same move, because the gutter adds no height.
+- **`module-bar`** (`/b-systems?company=bsystems @240`, 49px sideways scroll): the task row's meta (time, kind, and now the company tag) could not wrap and reached 252px. `.db-task-meta` now wraps. The probe at 240px now shows `scrollWidth 240` (the "Open now" table header is inside its own scroll box, as before).
+- **Expected old shapes:** `company-switch` and `qa-sweep` (the menus now end in Archive; the Reports sheet lists Dashboard and Daily report), and `launcher` (the Reports tile no longer goes to `/apps/reports`). Updated.
+
+### Reviews
+
+- **Brand (brand-auditor), on the new UI:** no colour, font, pink, gradient or RTL violations. It flagged tap targets:
+  - the card Archive chip beside Call / WhatsApp (medium);
+  - the filter links at 36px;
+  - the Archive page's Search and Clear;
+  - the lead page's company strip.
+
+  The filter links, the Archive page's controls and the strip now take 44px on touch. The card button became the corner icon above.
+- **Spec (spec-guardian), on permissions and SPEC §3/§5/§9/§10:** no path for anyone to read or change what they should not. Fixed:
+  - the Move and Also-open races (conditional update, row lock first);
+  - Also open's broken Undo (the twin is born in its group, and the copy is not undoable);
+  - the card Archive button on Won cards (removed there).
+
+  Recorded in ADR-113:
+  - Move is logged as `update`, not `stage_change`;
+  - a copied partner referral is a direct lead;
+  - `linkGroupId` in the lead-edit answer.
+
+  The merged `toBeCollected` is commented as never displayed.
+
+### NOT RUN
+
+- A phone-in-hand check of the corner Archive icon. The browser suite's phone-width specs (`device-sweep`, `fallen-behind` at 390px, `board-touch`) pass.
+- A production check of this push. It needs the host to deploy, and ac53da7 is not deployed yet (above).

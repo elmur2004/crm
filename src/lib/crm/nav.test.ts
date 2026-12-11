@@ -275,12 +275,13 @@ describe("ADR-067 — the nav table never offers a door the guards would shut", 
 const hrefs = (items: CrmNavItem[]) => items.map((i) => i.href);
 
 describe("one way to each page — the menus, exactly as approved", () => {
-  it("ByteForce CRM: CRM (the board), Leads, Calendar, Clients", () => {
+  it("ByteForce CRM: CRM (the board), Leads, Calendar, Clients, Archive", () => {
     expect(hrefs(crmNavFor("byteforce", null))).toEqual([
       "/b-systems/crm",
       "/b-systems/leads",
       "/b-systems/calendar",
       "/b-systems/clients",
+      "/b-systems/archive", // ADR-112
     ]);
   });
 
@@ -291,11 +292,13 @@ describe("one way to each page — the menus, exactly as approved", () => {
       "/b-systems/calendar",
       "/b-systems/won-leads",
       "/b-systems/statements",
+      "/b-systems/archive", // ADR-112 — last in every menu that has a board
     ]);
     expect(hrefs(crmNavFor("bsystems", "bsystems_sales"))).toEqual([
       "/b-systems/crm",
       "/b-systems/calendar",
       "/b-systems/won-leads",
+      "/b-systems/archive",
     ]);
     /* ADR-103 — Profile left both menus: it is "My account" in the Users app */
     for (const role of ["bsystems_agent", "bsystems_partner"] as const) {
@@ -304,6 +307,7 @@ describe("one way to each page — the menus, exactly as approved", () => {
         "/b-systems/calendar",
         "/b-systems/won-leads",
         "/b-systems/payments",
+        "/b-systems/archive",
       ]);
     }
     /* data entry: no menu — its one page is reached from its one tile */

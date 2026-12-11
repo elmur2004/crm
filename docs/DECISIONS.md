@@ -10568,3 +10568,132 @@ Every plan and every `UPDATE` is gated on `"ownerUserId" IS NULL`, and the log i
 - Status: Accepted. **Needs founder confirmation:**
   1. **What an application becomes in the CRM.** Which board, brand, owner and stage, and whether `manual_review`, `later` and `not_fit` applications cross at all. Until then they are stored, backed up and invisible in the CRM's screens.
   2. **The Lama Sans licence.** The font files stay out of both repositories (`public/brand/byteforce/fonts/.gitignore`). Until the licence is confirmed, the website's pages show the fallback face.
+
+## ADR-111 — 2026-12-11 — ONE DASHBOARD: the Reports & Dashboards tile opens one dashboard covering every company the admin administers, with an All companies · B-Systems · ByteForce filter on the page and the daily report one click away in the header
+
+- Context:
+  - **What existed.**
+    - Two dashboards, one per company: `/b-systems?company=bsystems` for the B-Systems admin and `/b-systems?company=byteforce` for the ByteForce admin (ADR-067).
+    - Both rendered by the same `DashboardBody` from one service call, `dashboardFor`.
+    - The Reports & Dashboards tile opened a second-level list, `/apps/reports`, whenever the account had more than one report. The founder's account had three: the two dashboards and the daily report.
+  - **The request**, verbatim (2026-12-11): *"I need to consolidate both of the dashboard into one big dashboard. So the dashboard pop-up in the welcome menu should always open into one dashboard, carrying all the other informations in all the dashboards that we have today."*
+- Decision:
+  1. **One dashboard, every company the reader administers.**
+    - The page computes `adminOf`: the companies the reader holds AND is admin of (`isCompanyAdmin`, the predicate that already guards each company's dashboard).
+    - `dashboardForCompanies` calls `dashboardFor` once per company, each exactly as before and behind its own wall. `mergeDashboards` (`src/lib/services/dashboard-merge.ts`, pure, unit-tested) folds the results into one `DashboardData`.
+    - The page's guards are unchanged. A reader who is not admin of the company in the URL is still sent to their board before anything is computed.
+  2. **How each figure combines:**
+    - **Counts and money add:** won, new leads, pipeline, stage counts, sources, the trend and the team.
+    - **Deltas are recomputed** from the summed figures, never averaged. The win rate is re-derived from the summed won and lost counts.
+    - **Still to collect is not summed.** B-Systems' outstanding milestones and ByteForce's client balance are different promises, so they stay two figures, each under its own name.
+    - **Lists are interleaved by time:** recent wins, activity and today's tasks, cut to the length one company showed. In the merged view each row carries a company tag (`CompanyTag`). Its link and its task actions go to its own company's CRM and API (`apiBaseFor`).
+    - **Team:** one person who works in both companies is one row.
+    - **Funnel:** ByteForce has no Negotiation step. At that step it counts the leads that went past it, so the merged funnel never dips and climbs again.
+    - **B-Systems-only figures** (agents, partners, Needs you) are carried over from the B-Systems part.
+  3. **The filter.** When the reader administers more than one company, the page header shows `All companies · B-Systems · ByteForce` (`?show=`).
+    - Every link on the page keeps the filter.
+    - An unknown value shows All companies.
+    - A single-company admin sees no filter and the page they had before.
+  4. **The tile opens the dashboard.**
+    - `reportsHrefFor` returns the reader's first report: the dashboard for any company admin (every company admin holds `bsystems_admin`), the daily report for everybody else.
+    - The launcher lists one Dashboard entry instead of two.
+    - The CRM header's Reports context shows a **Reports menu** (`Dashboard · Daily report`) when the reader has both. This is the one way to the daily report from the dashboard (ADR-095).
+    - `/apps/reports` is no longer a page. It forwards a stale bookmark to the reader's first report, or to the launcher when there is none.
+- Alternatives considered:
+  - **A third address for the combined dashboard** (for example `/apps/dashboard`). Not taken. It would add a page outside the CRM shell, and its header and widgets would need a second home. The existing page already renders both companies.
+  - **Summing "still to collect" into one figure.** Not taken: a milestone not yet invoiced and a client balance due are not the same money.
+  - **Keeping the second-level list behind the tile.** Not taken: the founder asked that the tile "always open into one dashboard".
+- Resolves: none. SPEC.md §9 (dashboards) is per company; this is the founder's later direction, recorded here.
+- Status: Accepted. **Needs founder confirmation:**
+  1. **The filter and the combined figures.** The default view is All companies, with the two still-to-collect figures shown side by side.
+  2. **A lead opened in both companies** (ADR-113, "Also open") is two leads, so the combined view counts it as a new lead once in each company. A deal won in both is two wins.
+
+## ADR-112 — 2026-12-11 — THE ARCHIVE PAGE: archived leads get a page of their own, last in every CRM menu, with Unarchive on each row; and an Archive button on every board card
+
+- Context:
+  - **What existed.**
+    - Archiving (ADR-043) is a soft-hide flag. The lead leaves the board and the lists, and nothing is deleted.
+    - The Archive button was on the lead page only. Archived leads could be found only through an "Archived" view on the admin's Leads page.
+    - A rep who archived their own lead had no screen that listed it.
+  - **The request**, verbatim (2026-12-11): *"And also I need to add an archive button and archive it in itself for deletes."* This is voice dictation. "Deletes" reads as **leads**: an Archive button, and an archive of its own for the leads archived with it.
+- Decision:
+  1. **An Archive page**, `/b-systems/archive?company=X`, served for both companies by the merged shell (ADR-067).
+    - **Menu:** the last item of every CRM menu that has a board (ByteForce, and B-Systems admin, sales, agent and partner).
+    - **Who sees what:** the admin sees every archived lead of the company. Everybody else sees only the leads they own, by the same scope rule as the board (`leadScopeWhere`).
+    - **Layout:** newest archived first, a search box (the Leads page's own search), and the first 200 rows with a count of the rest.
+    - **Each row:** the lead's name (links to the lead), its stage, its owner, when it was archived, and an **Unarchive** button. Unarchive is the lead page's own button and its own route, `requireLeadAccess`.
+  2. **An Archive button on every board card**, in both companies: a small archive-box icon in the card's top inline-end corner, above the drag grip, named "Archive <lead>" for screen readers and on hover.
+    - **One click, no confirm.** Archiving loses nothing, the shell's Undo takes it back at once, and the Archive page lists it.
+    - The click neither drags the card nor opens the lead.
+    - **Why the corner, not the chip row.** The first build put a text chip beside Call and WhatsApp. On a 198px card it wrapped onto its own line at the inline end, exactly under the card's centre, so a plain tap meant to open the lead archived it. The browser suite caught it on four specs. The corner sits in the gutter the grip already reserves, so no card grows taller.
+    - **Size: 26 x 28px.** That is past WCAG 2.5.8's 24px on both axes and the grip's own width. A 44px box would collide with the grip on the shortest card, where the grip starts 41px down.
+    - **Not on a Won card.** Archiving a won deal takes its money off the dashboards, so it stays a deliberate act on the lead page (the spec review's finding). The lead page's button and the route are unchanged (ADR-043).
+    - It posts to the board's own company namespace.
+  3. **The lead page's confirm text** now says the lead can be restored "from the Archive".
+  4. **The Leads page's existing "Archived" views stay** as they are.
+- Alternatives considered:
+  - **A confirm on the card button.** Not taken: the lead page's button confirms because it is a full-page action, while a card is one of many and Undo is one click away.
+  - **A labelled chip in the chip row,** beside Call and WhatsApp. Built first and withdrawn: it landed under the card's centre (see decision 2).
+  - **Retiring the Leads page's Archived views** now that the Archive page exists. Left for the founder, since two ways to the same list is the kind of duplicate ADR-095 (one way to each page) removes.
+  - **Deleting for real.** Not taken. Nothing in this app deletes a lead (ADR-043), and the request says "archive".
+- Resolves: none.
+- Status: Accepted. **Needs founder confirmation:**
+  1. **"Archive it in itself for deletes"** read as "an archive of its own for the leads".
+  2. **One click on the card**, without a confirm, as a corner icon, and no card button on Won cards.
+  3. **The Leads page's Archived views:** keep them, or retire them in favour of the Archive page.
+
+## ADR-113 — 2026-12-11 — ONE LEAD IN EITHER COMPANY, OR BOTH: the admin of both companies can MOVE a lead to the other company or ALSO OPEN it there as a linked twin, from the lead page, without typing it twice
+
+- Context:
+  - **What existed.** A lead belongs to one company (`Lead.brand`) for life. A deal that started at ByteForce and closed for B-Systems, or closed in both, had to be typed again in the other CRM, with no link between the two.
+  - **The request**, verbatim (2026-12-11): *"I also need to add a button to switch delete from bsystems to Bytforce. So maybe it came from Bytforce and then it closed the deal regarding bsystems, or the other way around, or both deals. So I need to be able to close a lead in both systems without needing to double entry the lead. So the flow should be switch from bsystems to Bytforce, switch from Bytforce to bsystems, or keep both in some shape or form."* As in ADR-112, "delete" is dictation for "lead".
+- Decision:
+  1. **Who:** only the admin of BOTH companies.
+    - The new guard `requireAdminOfBothCompanies` answers 403 to anyone else. Moving a lead out of a company's book is a decision about two books.
+    - The panel on the lead page is drawn only for that admin.
+    - Routes: `POST /api/b-systems/leads/:id/company` and `POST /api/byteforce/leads/:id/company`, body `{ action: "move" | "copy" }`. The "from" company is the route's namespace (ADR-067), never client input.
+  2. **Move to the other company.** The SAME row changes `brand`.
+    - Everything attached goes with it: follow-ups, meetings, proposals, comments, lost and postpone records, and its history.
+    - **Stage:** kept when the other pipeline has it. Otherwise the nearest earlier stage the other pipeline has: B-Systems' Negotiation becomes ByteForce's Sending Proposals. It never jumps ahead.
+    - **Owner:** kept when that person can own a lead in the other company (the Assign button's rule, `resolveAssignee`). Otherwise the lead arrives unassigned, for that company's admin.
+    - **Sales Rep card:** per company, so it is cleared on the lead and on its follow-ups.
+    - **Refused:**
+
+      | When | Answer | Why |
+      |---|---|---|
+      | The lead is won | 409 | The two companies record a win in different tables (ADR-089). Also open starts the other company's own deal. |
+      | The lead is archived | 400 | Unarchive first. |
+      | An agent or partner owns it, or a partner referred it | 409 | Their book and their commission are B-Systems'. |
+      | The other company already has its twin | 409 | Open it there. |
+
+    - **Not undoable.** The stage it may have been lowered from is not kept, so it retires the actor's pending Undo (ADR-045).
+    - **History:** `moved_to_<company>`, with the stage change when there is one. It is logged as `action: "update"`, never `stage_change`: no row of SPEC §10 moves a lead between companies, so this is deliberately not an engine transition.
+    - **Its history moves with it.** The activity log has no company column, so the lead's earlier stage changes now count in the new company's history-based figures (the funnel).
+  3. **Also open in the other company** (keep both). A second lead in the other company with the same contact details, typed once.
+    - It has its own pipeline from New, its own owner (by the same rule as Move) and its own won deal.
+    - The two are linked by a shared `linkGroupId`. Each lead page shows "Also in <company>" with a link to the other.
+    - **Done again,** it opens the existing twin instead of making a third.
+    - **Allowed for a won lead** ("both deals"). Refused for an archived one.
+    - **History:** `copied_to_<company>` on the original and `copied_from_<company>` on the twin.
+    - **A direct lead.** The twin carries no partner link: a partner's referral and its commission stay on the original (SPEC §5.5 is about the referred lead; §11 is silent on a copy).
+    - **Not undoable,** like Move: it writes to two companies' books at once, so it retires the actor's pending Undo (ADR-045). The twin is created inside its link group in one insert.
+  4. **Schema.** `Lead.linkGroupId String?`, indexed (migration `20261211120000_lead_link_group`, additive).
+    - It is a group id rather than a foreign key to the other lead, so a backup restores in any row order and a third company would need no change.
+    - The first Also open uses the original lead's id as the group.
+  5. **No sync between twins.** After Also open, each lead is edited on its own. A changed phone number in one is not copied to the other.
+  6. **Two clicks at once** (the spec review's finding). Both actions read, decide, then write, so the write re-checks:
+    - Move updates only a row that is still what was judged: same company, stage, owner and owner type, not archived, no partner. Otherwise 409 "changed while you were moving it".
+    - Both actions take the ORIGINAL lead's row lock first and only then look for a twin. Two Also opens at once make one twin; a Move and an Also open at once let exactly one happen.
+  7. **`linkGroupId` in answers.** The lead-edit answer returns the whole row, as before, so the column is visible to whoever may edit that lead. It names either that lead itself or its twin in the other company, which the reader cannot open (the routes' walls).
+- Alternatives considered:
+  - **One lead visible in both CRMs.** Not taken: every stage, owner, won record and permission in the app is per company, and a shared row would need all of them doubled.
+  - **Moving a won lead along with its won record.** Not taken: ByteForce records a win as WonInfo and a Client, B-Systems as a WonDeal and milestones (ADR-089). Converting one into the other would invent figures.
+  - **Letting each company's admin move a lead.** Not taken: the receiving company's admin did not agree to the lead. Only the person who runs both decides.
+  - **Contact sync between twins.** Deferred: it is the founder's call whether a correction in one company should reach the other.
+- Resolves: none. SPEC.md has one company per lead. This is the founder's later direction.
+- Status: Accepted. **Needs founder confirmation:**
+  1. **Only the admin of both companies** can move or also-open a lead.
+  2. **Refusing to move** won leads and agents' and partners' leads (Also open still works for them).
+  3. **The owner rule:** kept when allowed, otherwise unassigned.
+  4. **No contact-field sync** between twins.
+  5. **A copied partner referral** is a direct lead in the other company, with no partner commission there.

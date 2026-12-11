@@ -173,21 +173,24 @@ test.describe("ADR-081 — the daily report", () => {
     expect(page.url()).toContain(bf);
   });
 
-  test("it is a page of Reports & Dashboards: reached from that list, with no CRM menu and no switch around it", async ({
+  test("it is a page of Reports & Dashboards: reached from that app's menu, with no CRM menu and no switch around it", async ({
     page,
   }) => {
     /* one way to each page — the founder: "Only in Reports & Dashboards". The
        company switch that used to sit above it is gone; the report spans both
-       companies anyway ("the company reorders, it does not filter"). */
+       companies anyway ("the company reorders, it does not filter").
+       ADR-111 — the tile opens the one dashboard; the Reports menu in the
+       header (Dashboard · Daily report) is the way to the report. */
     await loginAsFounder(page);
     await page.goto("/apps");
     await page.locator('[data-app="reports"]').click();
-    await page.waitForURL(/\/apps\/reports$/);
-    await page.locator('[data-report="daily-report"]').click();
+    await page.waitForURL(/\/b-systems\?company=bsystems$/);
+    await page.locator(".app-header .app-nav a", { hasText: "Daily report" }).click();
     await page.waitForURL(/\/b-systems\/daily-report\?company=bsystems$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Daily report");
     await expect(page.locator(".app-header .app-name")).toHaveText("Reports & Dashboards");
-    await expect(page.locator(".app-header .app-nav")).toHaveCount(0);
+    /* the Reports menu only — no CRM item stands around it */
+    await expect(page.locator(".app-header .app-nav a")).toHaveText(["Dashboard", "Daily report"]);
     await expect(page.getByRole("group", { name: "Switch company" })).toHaveCount(0);
     /* and it is in no CRM menu, for either company */
     for (const company of ["bsystems", "byteforce"]) {

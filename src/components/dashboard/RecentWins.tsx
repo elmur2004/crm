@@ -4,6 +4,7 @@ import { formatCairoDate, sameCairoDay } from "@/lib/datetime";
 import { dash as m } from "@/lib/i18n/dict/dashboard";
 import type { RecentWin } from "@/lib/services/dashboard";
 import { Panel } from "./Panel";
+import { CompanyTag } from "./CompanyTag";
 import type { DashCtx } from "./ctx";
 
 /* W10 — the period's newest wins (dashboard spec W10). The status pill is the
@@ -61,6 +62,7 @@ export function RecentWins({ wins, ctx }: { wins: RecentWin[]; ctx: DashCtx }) {
                     <span> · {f(m.contractOn, { date: formatCairoDate(w.contractDate, ctx.locale) })}</span>
                   ) : null}
                   <span> · {w.owner ?? t(m.unassigned)}</span>
+                  <CompanyTag brand={w.brand} ctx={ctx} />
                 </span>
                 <span className="db-win-pill">{status(w)}</span>
               </Link>

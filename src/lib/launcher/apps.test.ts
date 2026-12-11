@@ -69,7 +69,8 @@ describe("which tiles each person sees", () => {
       "/accounting",
       "/vault",
       "/b-systems/todo?company=bsystems",
-      REPORTS_PATH,
+      /* ADR-111 — straight onto the one dashboard */
+      "/b-systems?company=bsystems",
       "/b-systems/partners-pipeline?company=bsystems",
       /* ADR-103 — its own page OUTSIDE the CRM shell, with no company on it */
       "/users",
@@ -91,15 +92,20 @@ describe("which tiles each person sees", () => {
     expect(USERS_PATH).toBe("/users");
   });
 
-  it("Reports & Dashboards: the two CRM dashboards and the daily report — nothing from Accounting", () => {
+  it("Reports & Dashboards: ONE dashboard and the daily report — nothing from Accounting", () => {
     /* founder answer 3, "Inside Accounting only": the accounting dashboard, the
-       P&L and the departments are Accounting's own pages, in its menu */
-    expect(reportsFor(FOUNDER).map((r) => r.id)).toEqual(["bs-dashboard", "bf-dashboard", "daily-report"]);
+       P&L and the departments are Accounting's own pages, in its menu.
+       ADR-111 — the two company dashboards are one now */
+    expect(reportsFor(FOUNDER).map((r) => r.id)).toEqual(["dashboard", "daily-report"]);
     expect(reportsFor(FOUNDER).map((r) => r.href)).toEqual([
       "/b-systems?company=bsystems",
-      "/b-systems?company=byteforce",
       "/b-systems/daily-report?company=bsystems",
     ]);
+  });
+
+  it("ADR-111 — the Reports tile ALWAYS opens the dashboard for an admin, never a list", () => {
+    expect(hrefOf(FOUNDER, "reports")).toBe("/b-systems?company=bsystems");
+    expect(hrefOf(ADMIN_NO_ACCOUNTING, "reports")).toBe("/b-systems?company=bsystems");
   });
 
   it("an admin blocked from Accounting (ADR-066) is not offered Accounting — and keeps the Vault", () => {
@@ -112,7 +118,7 @@ describe("which tiles each person sees", () => {
       "users",
     ]);
     /* the Reports screen is the same either way: no report on it is Accounting's */
-    expect(reportsFor(ADMIN_NO_ACCOUNTING).map((r) => r.id)).toEqual(["bs-dashboard", "daily-report"]);
+    expect(reportsFor(ADMIN_NO_ACCOUNTING).map((r) => r.id)).toEqual(["dashboard", "daily-report"]);
   });
 
   it("an admin blocked from BOTH modules loses both tiles and nothing else", () => {
@@ -314,7 +320,6 @@ describe("every tile's href resolves to a real route", () => {
     /* the whole destination set, so a new one shows up in review */
     expect([...new Set([...seen].map(pathOf))].sort()).toEqual([
       "/accounting",
-      "/apps/reports",
       "/b-systems",
       "/b-systems/crm",
       "/b-systems/daily-report",

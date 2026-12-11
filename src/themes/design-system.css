@@ -777,6 +777,26 @@
 .bcard-grip:hover { background: var(--color-surface-tint); color: var(--color-ink); }
 .bcard-grip:active { cursor: grabbing; }
 .bcard-grip:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+/* ADR-112 — the card's Archive button: a quiet icon in the grip's gutter,
+   ABOVE the grip — never in the chip row. In the chip row it wrapped onto a
+   line of its own at the card's inline end, which on a 198px card is exactly
+   under the card's centre: a plain tap meant to OPEN the lead archived it (the
+   e2e suite caught it, on four specs). Up here it is nowhere near the centre or
+   the Call / WhatsApp chips, and the gutter is already reserved by
+   `.bcard:has(> .bcard-grip)`, so no card grows taller. The grip's own idiom
+   (hairline, muted, logical insets — it sits on the LEFT in Arabic). 26 x 28px:
+   past WCAG 2.5.8's 24px on both axes; a 44px box would collide with the grip
+   on the shortest card (the grip starts 41px down a 126px card). */
+.bcard-archive {
+  position: absolute; inset-block-start: 6px; inset-inline-end: 4px;
+  width: 26px; height: 28px; padding: 0;
+  display: grid; place-items: center;
+  border: 1px solid var(--color-hairline); border-radius: 8px;
+  background: transparent; color: var(--color-muted); cursor: pointer;
+}
+.bcard-archive:hover { background: var(--color-surface-tint); color: var(--color-ink); }
+.bcard-archive:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.bcard-archive:disabled { opacity: .6; cursor: progress; }
 .bcard--lift {
   border-color: var(--stage-bar, var(--color-primary)); box-shadow: var(--shadow-lift);
   transform: rotate(-1.4deg) scale(1.02); opacity: .95;

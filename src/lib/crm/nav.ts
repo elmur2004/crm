@@ -5,6 +5,7 @@ import { nav as bsNav } from "@/lib/i18n/dict/crm";
 import { nav as bfNav } from "@/lib/i18n/dict/internal";
 import { calendarPage } from "@/lib/i18n/dict/calendar";
 import { launcher } from "@/lib/i18n/dict/launcher";
+import { archivePage } from "@/lib/i18n/dict/crm";
 
 /* ============================================================================
    THE MENUS OF THE MERGED SHELL — one way to each page.
@@ -47,12 +48,18 @@ export interface CrmNavItem {
 
 /* ---------------------------------------------------------------- the CRMs */
 
+/** ADR-112 — the Archive, LAST in every menu that has a board: the people who
+    can press Archive on a lead (requireLeadAccess) are exactly the people who
+    work leads in that company, and the page's guard is the board's own. */
+const ARCHIVE_ITEM: CrmNavItem = { href: "/b-systems/archive", label: archivePage.navItem };
+
 /** ByteForce CRM (byteforce_staff): the board first — the tile opens it. */
 const BYTEFORCE_NAV: CrmNavItem[] = [
   { href: "/b-systems/crm", label: bfNav.crm },
   { href: "/b-systems/leads", label: bfNav.leads },
   { href: "/b-systems/calendar", label: calendarPage.navItem },
   { href: "/b-systems/clients", label: bfNav.clients },
+  ARCHIVE_ITEM,
 ];
 
 /** B-Systems CRM, per role. The board is first for every role that has one. */
@@ -65,11 +72,13 @@ const BSYSTEMS_NAV: Record<string, CrmNavItem[]> = {
     { href: "/b-systems/statements", label: bsNav.statements },
     /* Users left this menu (founder 2026-11-08): it is its own launcher app,
        and since ADR-103 its own page OUTSIDE this shell (/users) */
+    ARCHIVE_ITEM,
   ],
   bsystems_sales: [
     { href: "/b-systems/crm", label: bsNav.crm },
     { href: "/b-systems/calendar", label: calendarPage.navItem },
     { href: "/b-systems/won-leads", label: bsNav.wonLeads },
+    ARCHIVE_ITEM,
   ],
   /* Profile left both menus (ADR-103, founder 2026-11-14): editing your own
      name, phone and password is "My account" in the Users app, which every
@@ -80,12 +89,14 @@ const BSYSTEMS_NAV: Record<string, CrmNavItem[]> = {
     { href: "/b-systems/calendar", label: calendarPage.navItem },
     { href: "/b-systems/won-leads", label: bsNav.wonLeads },
     { href: "/b-systems/payments", label: bsNav.payments },
+    ARCHIVE_ITEM,
   ],
   bsystems_partner: [
     { href: "/b-systems/crm", label: bsNav.crm },
     { href: "/b-systems/calendar", label: calendarPage.navItem },
     { href: "/b-systems/won-leads", label: bsNav.wonLeads },
     { href: "/b-systems/payments", label: bsNav.payments },
+    ARCHIVE_ITEM,
   ],
   /* ADR-051 — the data-entry role has exactly ONE page, reached from its one
      launcher tile. A one-item menu would be a second way to the same page, so

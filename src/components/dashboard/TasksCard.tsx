@@ -6,6 +6,8 @@ import { todoPage } from "@/lib/i18n/dict/todo";
 import type { DashboardData } from "@/lib/services/dashboard";
 import type { TodoKind } from "@/lib/services/todo";
 import { TodoCheckbox } from "@/components/shared/TodoCheckbox";
+import { apiBaseFor } from "@/lib/crm/surface";
+import { CompanyTag } from "./CompanyTag";
 import { LiveNumber } from "./LiveNumber";
 import { Panel } from "./Panel";
 import { ProgressRing } from "./ProgressRing";
@@ -67,7 +69,7 @@ export function TasksCard({ data, ctx }: { data: DashboardData; ctx: DashCtx }) 
             <li key={`${item.kind}-${item.recordId}`} className="db-task">
               <label className="db-task-check">
                 <TodoCheckbox
-                  apiBase={ctx.apiBase}
+                  apiBase={apiBaseFor(item.brand)}
                   kind={item.kind}
                   recordId={item.recordId}
                   checked={false}
@@ -82,6 +84,7 @@ export function TasksCard({ data, ctx }: { data: DashboardData; ctx: DashCtx }) 
                 <span className="db-task-meta">
                   {item.withTime ? <bdi className="db-task-time">{formatCairoTime(item.at, ctx.locale)}</bdi> : null}
                   <span className="db-pill">{t(KIND[item.kind])}</span>
+                  <CompanyTag brand={item.brand} ctx={ctx} />
                 </span>
               </span>
             </li>

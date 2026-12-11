@@ -17,7 +17,10 @@ import { crmAppContextFor, PARTNERS_COMPANY, type CrmAppContext } from "@/lib/cr
      a CRM page               that company's CRM menu
      a Partners & Agents page the Partners & Agents menu (B-Systems admin only)
      the To-Do                no menu — one page
-     a dashboard, the report  no menu — a page of Reports & Dashboards
+     a dashboard, the report  the Reports menu — Dashboard · Daily report
+                              (ADR-111: the tile opens the dashboard, so the
+                              daily report needs a way in; none for a reader
+                              who has only one of them)
      Users                    no menu — its own app, one page (2026-11-08)
 
    and NAMES that app beside the mark, so the person always knows where he is:
@@ -54,6 +57,7 @@ function useCompany(known: PerCompany<unknown>, fallback: CrmCompany): CrmCompan
 export function CrmShellNav({
   navs,
   partners,
+  reports = [],
   fallback,
   extras,
 }: {
@@ -61,6 +65,9 @@ export function CrmShellNav({
   navs: PerCompany<Item[]>;
   /** the Partners & Agents menu — empty for anybody but the B-Systems admin */
   partners: Item[];
+  /** ADR-111 — the Reports & Dashboards menu, full hrefs (company included);
+      drawn only when there are two pages to move between */
+  reports?: Item[];
   /** the company in force when the URL does not say (the server's default) */
   fallback: CrmCompany;
   extras?: React.ReactNode;
@@ -72,9 +79,12 @@ export function CrmShellNav({
       ? (navs[company] ?? []).map((item) => ({ ...item, href: `${item.href}${crmQuery(company)}` }))
       : context === "partners"
         ? partners.map((item) => ({ ...item, href: `${item.href}${crmQuery(PARTNERS_COMPANY)}` }))
-        : /* the To-Do, the Reports pages and Users have no menu of their own;
-             the phone sheet still opens, carrying the language, theme and log out */
-          [];
+        : context === "reports" && reports.length > 1
+          ? reports
+          : /* the To-Do and Users have no menu of their own (nor Reports with
+               one page); the phone sheet still opens, carrying the language,
+               theme and log out */
+            [];
   return <ShellNav items={items} extras={extras} />;
 }
 

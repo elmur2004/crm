@@ -192,15 +192,17 @@ test("mobile menu reaches EVERY section of each app at 390px — and only that a
 
   const sheetLinks = () => page.getByRole("menu").locator(".nav-sheet-link");
   for (const [path, labels] of [
-    ["/b-systems/crm?company=bsystems", ["CRM", "Leads", "Calendar", "Won Leads", "Statements"]],
-    ["/b-systems/crm?company=byteforce", ["CRM", "Leads", "Calendar", "Clients"]],
+    ["/b-systems/crm?company=bsystems", ["CRM", "Leads", "Calendar", "Won Leads", "Statements", "Archive"]],
+    ["/b-systems/crm?company=byteforce", ["CRM", "Leads", "Calendar", "Clients", "Archive"]],
     ["/b-systems/partners-pipeline?company=bsystems", ["Pipeline", "Partners", "Agents", "Registrations"]],
-    /* the To-Do and the Reports pages are one-page apps: the sheet has no
-       rows. (Users left this shell altogether — ADR-103, /users wears the
-       launcher's bar and has no sheet.) */
+    /* the To-Do is a one-page app: the sheet has no rows. Reports &
+       Dashboards has two pages for the founder since ADR-111 (the one
+       dashboard and the daily report), so its sheet lists both. (Users left
+       this shell altogether — ADR-103, /users wears the launcher's bar and
+       has no sheet.) */
     ["/b-systems/todo?company=bsystems", []],
-    ["/b-systems?company=bsystems", []],
-    ["/b-systems/daily-report?company=bsystems", []],
+    ["/b-systems?company=bsystems", ["Dashboard", "Daily report"]],
+    ["/b-systems/daily-report?company=bsystems", ["Dashboard", "Daily report"]],
   ] as const) {
     await page.goto(path);
     await page.getByRole("button", { name: "Open menu" }).click();

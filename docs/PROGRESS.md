@@ -7332,3 +7332,77 @@ TESTING Run 112:
 - the two from 2026-11-17 (ADR-109: open on Mine? filter Leads, To-Do and Calendar too?);
 - the five from 2026-11-15 (ADR-105 ×3, ADR-108 ×2);
 - the older ones.
+
+## 2026-12-11 — ADR-111–113: one dashboard, the Archive page, a lead in either company or both
+
+**Founder, verbatim (voice dictation; "delete" is "lead"):**
+- *"I need to consolidate both of the dashboard into one big dashboard. So the dashboard pop-up in the welcome menu should always open into one dashboard, carrying all the other informations in all the dashboards that we have today. And also I need to add an archive button and archive it in itself for deletes. And I also need to add a button to switch delete from bsystems to Bytforce. So maybe it came from Bytforce and then it closed the deal regarding bsystems, or the other way around, or both deals. So I need to be able to close a lead in both systems without needing to double entry the lead. So the flow should be switch from bsystems to Bytforce, switch from Bytforce to bsystems, or keep both in some shape or form."*
+- Then: *"push it when the tests pass"*.
+
+No question was asked back. Each reading is a default with an ADR and a line below.
+
+### Production
+
+- **ac53da7 (ADR-110, 5 December) is not live.** `OPTIONS /api/landing/lead` answers 404, while health is `ok` with `schemaCurrent: true` (TESTING Run 113). This push lands behind it; both go live with the host's next deploy.
+
+### Done
+
+- **ADR-111, one dashboard.**
+  - **Data:** `dashboardForCompanies` runs `dashboardFor` per company and folds the results with `mergeDashboards` (new, pure).
+  - **Page:** covers every company the reader administers. A filter offers All companies · B-Systems · ByteForce (`?show=`). Merged rows carry a company tag and link to their own CRM.
+  - **Launcher:** the tile opens the dashboard directly. The header's Reports menu holds Dashboard · Daily report. `/apps/reports` forwards.
+- **ADR-112, Archive.**
+  - **The page:** `/b-systems/archive?company=X`, last in every CRM menu. The admin sees all of the company's archived leads, everyone else their own. Search, and Unarchive per row.
+  - **The board:** a one-click archive icon in each card's top corner (not on Won cards).
+- **ADR-113, move or also open.** The lead page shows a "Company" strip to the admin of both companies.
+  - **Move to <other>:** the same row; stage kept or the nearest earlier; owner kept if allowed, else unassigned. Refused for won, archived, agent's, partner's, or twin-exists.
+  - **Also open in <other>:** a linked twin from New. Done twice, it opens the twin.
+  - **Both:** a confirm step, no Undo, race-safe.
+  - **Schema:** new `Lead.linkGroupId` (migration `20261211120000_lead_link_group`). Six new history triggers.
+- **Reviews before the push:** brand-auditor (tap targets fixed) and spec-guardian (races, Undo, Won cards fixed; the rest recorded in ADR-113).
+- **Docs:**
+  - DECISIONS ADR-111, ADR-112, ADR-113;
+  - BUGS BUG-037;
+  - IMPLEMENTATION (eleven gotchas);
+  - CHANGELOG;
+  - TESTING Run 113;
+  - this entry.
+
+### Verified
+
+TESTING Run 113:
+- the clean-copy vitest;
+- the full Playwright run: 347 of the suite passed, 9 skipped, 0 failed, after fixing what the first run caught. That included a real bug: a tap on a card's centre archived it.
+
+### Next steps
+
+1. **Probe production after the host deploys.** ac53da7 first (`OPTIONS /api/landing/lead` → 204), then this push: anonymous `POST /api/b-systems/leads/x/company` answers 401 once live, 404 before.
+2. **When the founder answers the questions below,** adjust: the dashboard's default view, the Leads page's Archived views, who may move leads, and twin sync.
+3. BUG-037 (new: one 30s timeout in a full run, passes alone). BUG-034, BUG-035 and BUG-036 (carried).
+
+### Blockers
+
+- None in the repo. Uploads still need the founder's persistent volume and `UPLOADS_DIR` (BUG-004).
+
+### Needs founder confirmation
+
+**New this session: ten.**
+1. **ADR-111:**
+   - the dashboard opens on All companies, with the two still-to-collect figures side by side;
+   - a lead opened in both companies counts as new in each, and a deal won in both is two wins.
+2. **ADR-112:**
+   - "archive it in itself for deletes" read as an Archive page of its own for leads;
+   - one click on the card, no confirm, no button on Won cards;
+   - keep or retire the Leads page's Archived views.
+3. **ADR-113:**
+   - only the admin of both companies may move or also-open;
+   - won, agents' and partners' leads cannot be moved;
+   - the owner rule (kept when allowed, else unassigned);
+   - no contact sync between twins;
+   - a copied partner referral is a direct lead in the other company.
+
+**Carried, unchanged:**
+- the two from 2026-12-05 (ADR-110: where applications appear; the Lama Sans licence);
+- the two from 2026-11-17 (ADR-109);
+- the five from 2026-11-15 (ADR-105 ×3, ADR-108 ×2);
+- the older ones.

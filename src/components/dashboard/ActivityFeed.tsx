@@ -5,6 +5,7 @@ import { interactionPhrase } from "@/lib/i18n/dict/daily-report";
 import { dash as m } from "@/lib/i18n/dict/dashboard";
 import type { ActivityRow } from "@/lib/services/dashboard";
 import { Panel } from "./Panel";
+import { CompanyTag } from "./CompanyTag";
 import type { DashCtx } from "./ctx";
 
 /* W13 — the latest lead activity this reader may see (restores the approved
@@ -30,7 +31,7 @@ export function ActivityFeed({ rows, now, ctx }: { rows: ActivityRow[]; now: Dat
         <ol className="db-feed">
           {rows.map((row) => (
             <li key={row.id}>
-              <Link href={leadHref(ctx.brand, row.lead.id)} prefetch={false} className="db-feed-row">
+              <Link href={leadHref(row.brand, row.lead.id)} prefetch={false} className="db-feed-row">
                 <span className="db-feed-dot" aria-hidden />
                 <span className="db-feed-body">
                   <span className="db-feed-line">
@@ -41,6 +42,7 @@ export function ActivityFeed({ rows, now, ctx }: { rows: ActivityRow[]; now: Dat
                   <span className="db-feed-meta">
                     <span className="db-feed-lead">{row.lead.name}</span>
                     {row.lead.archived ? <span className="db-pill db-pill--muted">{t(m.archived)}</span> : null}
+                    <CompanyTag brand={row.brand} ctx={ctx} />
                     <time
                       className="db-feed-time"
                       dateTime={row.at.toISOString()}

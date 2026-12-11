@@ -64,7 +64,7 @@ export const updateLeadSchema = createLeadSchema.partial();
 /** The ActivityLog trigger a lead's creation row carries. "create" for the
     Add-lead form, "PP-5" when a partner sent it (§5.5), and "leads_import" when
     it arrived in an Excel import — the twin of the export's "leads_export". */
-export type LeadCreateTrigger = "create" | "PP-5" | "leads_import";
+export type LeadCreateTrigger = "create" | "PP-5" | "leads_import" | `copied_from_${Brand}`; // ADR-113 — "Also open in …"
 
 export async function createLead(
   brand: Brand,
@@ -96,6 +96,10 @@ export async function createLead(
        must say when the import happened, not when the customer first called.
        Absent = now, exactly as before. */
     createdAt?: Date;
+    /* ADR-113 — "Also open in the other company": the twin is born INTO its
+       link group, in the same insert, so nothing writes the row a second time
+       (a second write would move `updatedAt` under the undo fingerprint). */
+    linkGroupId?: string;
   },
 ) {
   const client = opts?.tx ?? db;
@@ -126,6 +130,7 @@ export async function createLead(
         source: opts?.attribution ? "partner" : "direct",
         partnerId: opts?.attribution?.partnerId ?? null, // §5.5 — permanent
         ...(opts?.createdAt ? { createdAt: opts.createdAt } : {}),
+        ...(opts?.linkGroupId ? { linkGroupId: opts.linkGroupId } : {}),
       },
     });
     await writeLog(tx, {

@@ -1,14 +1,16 @@
 import "@/themes/dashboard.css";
+import Link from "next/link";
 import { formatEGP } from "@/lib/money";
 import { formatCairoLongDate, formatCairoMonthShort } from "@/lib/datetime";
 import { monthPeriod, type RangeKey } from "@/lib/dashboard/periods";
 import { rateOf, ratePct } from "@/lib/dashboard/delta";
 import { crmQuery, type CrmCompany } from "@/lib/crm/company";
+import { apiBaseFor } from "@/lib/crm/surface";
 import type { Locale } from "@/lib/i18n/core";
 import { stageLabel } from "@/lib/i18n/dict/labels";
-import { dash as m, vsLabels } from "@/lib/i18n/dict/dashboard";
+import { companyNames, dash as m, vsLabels } from "@/lib/i18n/dict/dashboard";
 import { configForBrand } from "@/lib/pipeline-engine/configs/for-brand";
-import { dashboardFor, type DashboardData } from "@/lib/services/dashboard";
+import { dashboardForCompanies, type DashboardData } from "@/lib/services/dashboard";
 import type { TodoScope } from "@/lib/services/todo";
 import { stageKey } from "@/components/bsystems/stageColors";
 import { BackupControls } from "@/components/bsystems/backup";
@@ -50,7 +52,26 @@ import { cssVars, makeCtx, type DashCtx } from "./ctx";
    to Leads, the board or Won Leads, no roster link to Agents or Partners.
    The links to RECORDS stay (a task's lead, a win, an activity row): the
    dashboard is where those records are listed.
+
+   ADR-111 — ONE DASHBOARD (founder, 2026-12-11: "consolidate both of the
+   dashboard into one big dashboard"). The admin's Home covers every company they
+   administer: `dashboardForCompanies` computes each one exactly as before and
+   folds them together (dashboard-merge.ts), and every widget below renders the
+   folded figures unchanged. Rows that could be either company's wear its name.
+   A same-page filter beside the period narrows it to one company — the old
+   per-company view, kept, never a second page.
    ========================================================================== */
+
+/** The company filter's values: every company, or one of them. */
+export type DashboardShow = "all" | CrmCompany;
+
+/** Read `?show=`: one of the companies this dashboard covers, else all of them.
+    With one company there is nothing to filter, so the answer is that company. */
+export function parseShow(raw: string | string[] | undefined, companies: readonly CrmCompany[]): DashboardShow {
+  if (companies.length === 1) return companies[0]!;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return companies.find((c) => c === value) ?? "all";
+}
 
 const BRAND_EYEBROW: Record<CrmCompany, string> = {
   bsystems: "B-SYSTEMS",
@@ -58,44 +79,73 @@ const BRAND_EYEBROW: Record<CrmCompany, string> = {
 };
 
 export async function DashboardBody({
-  company,
+  shell,
+  companies,
+  show,
   scope,
   range,
   locale,
   viewerName,
   showBackup = false,
 }: {
-  company: CrmCompany;
+  /** the company in the URL — the shell's; the period and filter links keep it */
+  shell: CrmCompany;
+  /** every company this dashboard covers (the ones the reader administers) */
+  companies: readonly CrmCompany[];
+  show: DashboardShow;
   scope: TodoScope;
   range: RangeKey;
   locale: Locale;
   viewerName: string;
   showBackup?: boolean;
 }) {
-  const data = await dashboardFor({ brand: company, scope, range });
+  const brands = show === "all" ? [...companies] : [show];
+  const data = await dashboardForCompanies({ brands, scope, range });
+  const merged = data.brands.length > 1;
+  const filtered = companies.length > 1 && show !== "all";
   const ctx = makeCtx({
     locale,
-    brand: company,
-    query: crmQuery(company),
-    apiBase: company === "bsystems" ? "/api/b-systems" : "/api/byteforce",
+    brand: data.brand,
+    merged,
+    query: `${crmQuery(shell)}${filtered ? `&show=${show}` : ""}`,
+    apiBase: apiBaseFor(data.brand),
     period: data.period,
   });
   const { t, f } = ctx;
   const firstName = viewerName.trim().split(/\s+/)[0] ?? viewerName;
   const hasNeeds = data.needsYou !== null;
+  const showHref = (value: DashboardShow) =>
+    `/b-systems${crmQuery(shell)}${value === "all" ? "" : `&show=${value}`}&range=${range}`;
 
   return (
-    <div className="db" data-range={range} data-company={company}>
+    <div className="db" data-range={range} data-company={merged ? "all" : data.brand}>
       <DashboardRefresh />
       <header className="db-head">
         <div className="db-head-text">
           <p className="u-eyebrow">
-            {BRAND_EYEBROW[company]} · {t(m.eyebrowHome)}
+            {merged ? t(m.eyebrowAll) : BRAND_EYEBROW[data.brand as CrmCompany]} · {t(m.eyebrowHome)}
           </p>
           <h1 className="db-title">{f(m.welcome, { name: firstName })}</h1>
           <p className="db-date">{formatCairoLongDate(data.now, locale)}</p>
         </div>
         <div className="db-head-actions">
+          {companies.length > 1 ? (
+            <nav className="db-show" aria-label={t(m.showLabel)}>
+              {(["all", ...companies] as DashboardShow[]).map((value) => (
+                <Link
+                  key={value}
+                  href={showHref(value)}
+                  prefetch={false}
+                  scroll={false}
+                  className="db-show-opt"
+                  data-show={value}
+                  aria-current={value === show ? "page" : undefined}
+                >
+                  {value === "all" ? t(m.showAll) : t(companyNames[value])}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
           <RangePicker range={range} ctx={ctx} />
           {showBackup ? <BackupControls /> : null}
         </div>
@@ -233,7 +283,6 @@ function LeadsPerStageCard({ data, ctx }: { data: DashboardData; ctx: DashCtx })
   const s = data.snapshot;
   const items = Object.entries(s.leadsPerStage).map(([stage, count]) => ({ stage, count }));
   const top = [...items].sort((a, b) => b.count - a.count)[0];
-  const isBs = data.brand === "bsystems";
   const config = configForBrand(data.brand);
   const label = (stage: string) =>
     stage === config.intakeStage ? t(m.newNotActioned) : stageLabel(ctx.locale, stage);
@@ -248,9 +297,14 @@ function LeadsPerStageCard({ data, ctx }: { data: DashboardData; ctx: DashCtx })
     { metric: "won_value", label: t(m.wonValue), value: s.wonValue, format: "egp" },
     { metric: "won_count", label: stageLabel(ctx.locale, config.wonStage), value: s.wonCount, format: "int" },
     { metric: "lost_count", label: stageLabel(ctx.locale, config.lostStage), value: s.lostCount, format: "int" },
-    isBs
-      ? { metric: "milestones_outstanding", label: t(m.milestonesOutstanding), value: s.toBeCollected, format: "egp" }
-      : { metric: "to_be_collected", label: t(m.toBeCollected), value: s.toBeCollected, format: "egp" },
+    /* ADR-111 — each company's "still to come in", under its own name and
+       never summed: B-Systems' outstanding milestones, ByteForce's balance */
+    ...(data.collect.bsystems !== undefined
+      ? [{ metric: "milestones_outstanding", label: t(m.milestonesOutstanding), value: data.collect.bsystems, format: "egp" as const }]
+      : []),
+    ...(data.collect.byteforce !== undefined
+      ? [{ metric: "to_be_collected", label: t(m.toBeCollected), value: data.collect.byteforce, format: "egp" as const }]
+      : []),
   ];
 
   return (

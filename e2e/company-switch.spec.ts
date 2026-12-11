@@ -99,9 +99,9 @@ test("no screen of the shell carries a company switch, for either company", asyn
 test("each CRM has its OWN menu, and no rendered menu link 404s or shows the other company", async ({ page }) => {
   await login(page, "admin@byteforce.com", "password123", /\/b-systems\/crm$/);
 
-  /* B-Systems CRM (admin): exactly its five — Home, the To-Do, the Daily
+  /* B-Systems CRM (admin): exactly its six — Home, the To-Do, the Daily
      report, Users (2026-11-08) and the Partners & Agents screens are other
-     apps now */
+     apps now; the Archive (ADR-112) is last */
   await page.goto("/b-systems/crm?company=bsystems");
   await expect(menu(page).getByRole("link")).toHaveText([
     "CRM",
@@ -109,11 +109,12 @@ test("each CRM has its OWN menu, and no rendered menu link 404s or shows the oth
     "Calendar",
     "Won Leads",
     "Statements",
+    "Archive",
   ]);
 
-  /* ByteForce CRM: exactly its four, and none of the B-Systems-only sections */
+  /* ByteForce CRM: exactly its five, and none of the B-Systems-only sections */
   await page.goto("/b-systems/crm?company=byteforce");
-  await expect(menu(page).getByRole("link")).toHaveText(["CRM", "Leads", "Calendar", "Clients"]);
+  await expect(menu(page).getByRole("link")).toHaveText(["CRM", "Leads", "Calendar", "Clients", "Archive"]);
 
   /* every link the ByteForce menu DOES render must be a real, ByteForce screen */
   const hrefs = await menu(page)

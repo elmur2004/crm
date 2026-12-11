@@ -41,27 +41,34 @@ async function overflowAt(page: Page, width: number) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
 
-/* ONE WAY TO EACH PAGE — founder: "Only in Reports & Dashboards". The two
-   dashboards left the CRM menus: the Reports & Dashboards tile is the way in,
-   no CRM menu stands around them, and they carry no shortcut to a page that
-   is already in a menu (founder: "Remove them") — only links to RECORDS. */
-test("each dashboard opens from Reports & Dashboards — no CRM menu, no shortcut to a menu page", async ({ page }) => {
+/* ONE WAY TO EACH PAGE — founder: "Only in Reports & Dashboards". The
+   dashboard left the CRM menus: the Reports & Dashboards tile is the way in,
+   and it carries no shortcut to a page that is already in a menu (founder:
+   "Remove them") — only links to RECORDS.
+   ADR-111 — the two dashboards are ONE: the tile opens it directly ("should
+   always open into one dashboard"), and the header's Reports menu (Dashboard ·
+   Daily report) is the way to the daily report. */
+test("the Reports tile opens the ONE dashboard — its own menu, no shortcut to a menu page", async ({ page }) => {
   await login(page, "admin@byteforce.com", "password123", /\/b-systems\/crm$/);
-  for (const [report, company] of [
-    ["bs-dashboard", "bsystems"],
-    ["bf-dashboard", "byteforce"],
-  ] as const) {
+  for (const show of ["all", "bsystems", "byteforce"] as const) {
     await page.goto("/apps");
     await page.locator('[data-app="reports"]').click();
-    await page.waitForURL(/\/apps\/reports$/);
-    /* the list: the two dashboards and the daily report — nothing of Accounting */
-    await expect(page.locator("[data-report]")).toHaveCount(3);
-    await expect(page.locator('[data-report^="acct-"]')).toHaveCount(0);
-    await page.locator(`[data-report="${report}"]`).click();
-    await page.waitForURL(new RegExp(`/b-systems\\?company=${company}$`));
+    await page.waitForURL(/\/b-systems\?company=bsystems$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Welcome back, /);
     await expect(page.locator(".app-header .app-name")).toHaveText("Reports & Dashboards");
-    await expect(page.locator(".app-header .app-nav"), company).toHaveCount(0);
+    /* the Reports app's own menu: the dashboard (current) and the daily report */
+    const menu = page.locator(".app-header .app-nav a");
+    await expect(menu).toHaveText(["Dashboard", "Daily report"]);
+    await expect(page.locator(".app-header .app-nav a[aria-current='page']")).toHaveText("Dashboard");
+    /* the company filter: All companies (current) · B-Systems · ByteForce */
+    await expect(page.locator(".db-show-opt")).toHaveText(["All companies", "B-Systems", "ByteForce"]);
+    await expect(page.locator('.db-show-opt[aria-current="page"]')).toHaveAttribute("data-show", "all");
+    if (show !== "all") {
+      await page.locator(`.db-show-opt[data-show="${show}"]`).click();
+      await page.waitForURL(new RegExp(`show=${show}`));
+      await expect(page.locator('.db-show-opt[aria-current="page"]')).toHaveAttribute("data-show", show);
+    }
+    const company = show;
     /* the shortcuts that repeated a menu are gone */
     for (const name of ["Open the board", "Add lead", "Open the To-Do", "All won deals", "All clients", "Review registrations"]) {
       await expect(page.locator(".db").getByRole("link", { name, exact: true }), `${company}: ${name}`).toHaveCount(0);
@@ -83,19 +90,26 @@ test("each dashboard opens from Reports & Dashboards — no CRM menu, no shortcu
   }
 });
 
-test("the Home renders both companies' dashboards, each with only its own furniture", async ({ page }) => {
+test("the ONE dashboard carries both companies' furniture; the filter narrows to one", async ({ page }) => {
   await login(page, "admin@byteforce.com", "password123", /\/b-systems$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Welcome back, /);
+  await expect(page.getByText("ALL COMPANIES ·", { exact: false })).toBeVisible();
   for (const key of ["won_period", "new_leads", "win_rate", "pipeline_value", "total_leads", "funnel"]) {
     await expect(page.locator(`[data-metric="${key}"]`), key).toHaveCount(1);
   }
-  /* B-Systems: the admin's own cards */
+  /* every card both dashboards had, on one page: B-Systems' admin cards AND
+     ByteForce's balance — each company's "still to collect" under its own name */
   await expect(page.locator('[data-metric="needs_you"]')).toHaveCount(1);
   await expect(page.locator('[data-metric="milestones_outstanding"]')).toHaveCount(1);
+  await expect(page.locator('[data-metric="to_be_collected"]')).toHaveCount(1);
   await expect(page.getByText("Agent & partner pipeline")).toBeVisible();
-
-  /* ByteForce: never agents, partners, milestones or Needs you */
+  /* the same page under the ByteForce address is the same one dashboard */
   await page.goto("/b-systems?company=byteforce");
+  await expect(page.getByText("ALL COMPANIES ·", { exact: false })).toBeVisible();
+  await expect(page.locator('[data-metric="milestones_outstanding"]')).toHaveCount(1);
+
+  /* filtered to ByteForce: never agents, partners, milestones or Needs you */
+  await page.goto("/b-systems?company=bsystems&show=byteforce");
   await expect(page.getByText("BYTEFORCE ·", { exact: false })).toBeVisible();
   await expect(page.locator('[data-metric="needs_you"]')).toHaveCount(0);
   await expect(page.locator('[data-metric="milestones_outstanding"]')).toHaveCount(0);
@@ -103,9 +117,10 @@ test("the Home renders both companies' dashboards, each with only its own furnit
   await expect(page.getByText("Agent & partner pipeline")).toHaveCount(0);
   await expect(page.locator('[data-metric="to_be_collected"]')).toHaveCount(1);
 
-  /* the invariant, on the real page: Σ stage bars = Total leads */
-  for (const company of ["bsystems", "byteforce"]) {
-    await page.goto(`/b-systems?company=${company}`);
+  /* the invariant, on the real page: Σ stage bars = Total leads — folded or not */
+  for (const show of ["all", "bsystems", "byteforce"]) {
+    const company = show;
+    await page.goto(`/b-systems?company=bsystems${show === "all" ? "" : `&show=${show}`}`);
     const bars = await page
       .locator('[data-metric^="stage:"]')
       .evaluateAll((els) => els.reduce((a, el) => a + Number(el.getAttribute("data-value")), 0));

@@ -67,15 +67,15 @@ export const launcherReports = {
   groupCrm: nav.crm,
   groupAccounting: acct.navItem,
 
-  bsDashboard: { en: "B-Systems dashboard", ar: "لوحة متابعة B-Systems" },
-  bsDashboardDesc: {
+  /* ADR-111 — the two company dashboards became ONE */
+  dashboard: { en: "Dashboard", ar: "لوحة المتابعة" },
+  dashboardDesc: {
     en: "Leads per stage, pipeline and won value, what is still to be collected, and the agent and partner pipeline.",
     ar: "العملاء المحتملون حسب المرحلة، وقيمة الصفقات الجارية والمكسوبة، وما زال قيد التحصيل، وصفقات الوكلاء والشركاء.",
   },
-  bfDashboard: { en: "ByteForce dashboard", ar: "لوحة متابعة ByteForce" },
-  bfDashboardDesc: {
-    en: "ByteForce leads per stage, pipeline and won value, and what is still to be collected.",
-    ar: "عملاء ByteForce المحتملون حسب المرحلة، وقيمة الصفقات الجارية والمكسوبة، وما زال قيد التحصيل.",
+  dashboardDescAll: {
+    en: "B-Systems and ByteForce together: leads per stage, pipeline and won value, what is still to be collected, and the agent and partner pipeline.",
+    ar: "B-Systems وByteForce معًا: العملاء المحتملون حسب المرحلة، وقيمة الصفقات الجارية والمكسوبة، وما زال قيد التحصيل، وصفقات الوكلاء والشركاء.",
   },
   dailyReport: dailyReport.navItem,
   dailyReportDesc: dailyReport.subtitle,

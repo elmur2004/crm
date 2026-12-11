@@ -2,6 +2,7 @@ import type { Msg } from "@/lib/i18n/core";
 import { history } from "@/lib/i18n/dict/internal";
 import { leadsImport } from "@/lib/i18n/dict/leads-import";
 import { ownerHistory } from "@/lib/i18n/dict/owners";
+import { dailyReport } from "@/lib/i18n/dict/daily-report";
 import { agentsConfig, partnersConfig } from "@/lib/pipeline-engine/configs/partners";
 import type { PipelineConfig } from "@/lib/pipeline-engine/types";
 
@@ -39,6 +40,14 @@ export const TRIGGER_PHRASES: Record<string, Msg> = Object.fromEntries([
   /* the one-time ownership backfill (migration 20261108120000) — a LITERAL for
      the same reason: it is no pipeline move, it is how the lead got its owner */
   ["backfill_owner", ownerHistory.backfill],
+  /* ADR-113 — a lead moved to, or also opened in, the other company: LITERALS
+     (no pipeline declares them), worded as the daily report words them */
+  ["moved_to_byteforce", dailyReport.movedToByteforce],
+  ["moved_to_bsystems", dailyReport.movedToBsystems],
+  ["copied_to_byteforce", dailyReport.copiedToByteforce],
+  ["copied_to_bsystems", dailyReport.copiedToBsystems],
+  ["copied_from_bsystems", dailyReport.copiedFromBsystems],
+  ["copied_from_byteforce", dailyReport.copiedFromByteforce],
   ...NUMBER_ADDED_PIPELINES.map((config) => [
     /* the same default `transition.ts` stamps when a config declares no ids */
     config.triggers?.numberAdded ?? "PP-2",

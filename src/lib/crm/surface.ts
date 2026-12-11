@@ -70,6 +70,18 @@ export function leadHref(brand: Brand, leadId: string): string {
   return `${a.base}/${leadId}${a.query}`;
 }
 
+/** ADR-111 — each company's API namespace. The brand of a write is decided by
+    the ROUTE (ADR-067), so a screen that lists both companies' rows — the one
+    dashboard — must post each row to its own company's namespace. */
+const API_BASE: Record<Brand, string> = {
+  bsystems: "/api/b-systems",
+  byteforce: "/api/byteforce",
+};
+
+export function apiBaseFor(brand: Brand): string {
+  return API_BASE[brand];
+}
+
 /** That brand's app root — where a push with no lead behind it any more lands. */
 export function appHomeFor(brand: Brand): string {
   return `/b-systems?company=${brand}`;

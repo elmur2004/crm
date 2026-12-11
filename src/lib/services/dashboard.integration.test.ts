@@ -7,7 +7,7 @@ import type { Brand } from "@/lib/pipeline-engine/constants";
 import { ratePct } from "@/lib/dashboard/delta";
 import { applyLeadEvent, setArchived } from "./leads";
 import { performUndo } from "./undo";
-import { dashboardFor, type DashboardData } from "./dashboard";
+import { dashboardFor, dashboardForCompanies, type DashboardData } from "./dashboard";
 import type { TodoScope } from "./todo";
 import type { Actor } from "./activity";
 
@@ -643,3 +643,54 @@ describe("A1 / A5 regression — a B-Systems win confirmed through the engine", 
     expect(d.kpis.won.value).toBe(EGP(200_000));
   });
 });
+
+/* ---------------------------------------------------------------- ADR-111 */
+
+describe("ADR-111 — ONE dashboard: both companies, folded, against the real fixture", () => {
+  it("every figure is the two companies' own figures put together — nothing lost, nothing twice", async () => {
+    const one = await dashboardForCompanies({
+      brands: ["bsystems", "byteforce"],
+      scope: { kind: "all" },
+      range: "mtd",
+      now: NOW,
+    });
+    const bs = all.bsAdmin!;
+    const bf = all.bf!;
+    expect(one.brands).toEqual(["bsystems", "byteforce"]);
+    expect(one.kpis.newLeads.value).toBe(bs.kpis.newLeads.value + bf.kpis.newLeads.value);
+    expect(one.kpis.won.value).toBe(bs.kpis.won.value + bf.kpis.won.value);
+    expect(one.kpis.won.count).toBe(bs.kpis.won.count + bf.kpis.won.count);
+    expect(one.kpis.pipeline.value).toBe(bs.kpis.pipeline.value + bf.kpis.pipeline.value);
+    expect(one.snapshot.totalLeads).toBe(bs.snapshot.totalLeads + bf.snapshot.totalLeads);
+    /* THE INVARIANT still holds folded: Σ bars = Total leads */
+    expect(sum(one.snapshot.leadsPerStage)).toBe(one.snapshot.totalLeads);
+    /* each company's "still to collect" kept apart, each equal to its own */
+    expect(one.collect).toEqual({ bsystems: bs.snapshot.toBeCollected, byteforce: bf.snapshot.toBeCollected });
+    /* the B-Systems-only figures ride along; the funnel never climbs */
+    expect(one.needsYou).toEqual(bs.needsYou);
+    for (let i = 1; i < one.funnel.length; i++) {
+      expect(one.funnel[i]!.count).toBeLessThanOrEqual(one.funnel[i - 1]!.count);
+    }
+  });
+
+  it("each listed row keeps its own company — so it links into the right CRM", async () => {
+    const one = await dashboardForCompanies({
+      brands: ["bsystems", "byteforce"],
+      scope: { kind: "all" },
+      range: "mtd",
+      now: NOW,
+    });
+    const leadBrand = new Map(
+      (await db.lead.findMany({ select: { id: true, brand: true } })).map((l) => [l.id, l.brand]),
+    );
+    for (const row of one.activity) expect(row.brand).toBe(leadBrand.get(row.lead.id));
+    for (const win of one.recentWins) expect(win.brand).toBe(leadBrand.get(win.leadId));
+    expect(new Set(one.recentWins.map((w) => w.brand))).toEqual(new Set(["bsystems", "byteforce"]));
+  });
+
+  it("one company in, that company's dashboard out — the filter's single-company view is unchanged", async () => {
+    const only = await dashboardForCompanies({ brands: ["byteforce"], scope: { kind: "all" }, range: "mtd", now: NOW });
+    expect(only).toEqual(all.bf);
+  });
+});
+

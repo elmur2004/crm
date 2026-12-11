@@ -115,8 +115,9 @@ test("a tile opens its app, and the header's All apps icon comes back", async ({
   await page.getByRole("link", { name: "All apps" }).click();
   await page.waitForURL(LAUNCHER_URL);
 
+  /* ADR-111 — the Reports tile opens the ONE dashboard directly */
   await page.locator('[data-app="reports"]').click();
-  await page.waitForURL(/\/apps\/reports/);
+  await page.waitForURL(/\/b-systems\?company=bsystems$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
@@ -143,21 +144,23 @@ test("each app header has exactly ONE way back to the launcher, and no logo is a
   }
 });
 
-test("Reports & Dashboards lists the two CRM dashboards and the daily report — nothing from Accounting", async ({
+test("Reports & Dashboards opens the ONE dashboard; its menu holds the daily report — nothing from Accounting", async ({
   page,
 }) => {
+  /* ADR-111 — founder: the tile "should always open into one dashboard" */
   await signIn(page, "admin@byteforce.com", "password123");
   await page.locator('[data-app="reports"]').click();
-  await page.waitForURL(/\/apps\/reports$/);
-  expect(await page.locator("[data-report]").evaluateAll((els) => els.map((e) => e.getAttribute("data-report")))).toEqual([
-    "bs-dashboard",
-    "bf-dashboard",
-    "daily-report",
-  ]);
-  await expect(page.locator('main a[href^="/accounting"]')).toHaveCount(0);
-  /* its one way back is the All apps link */
-  await expect(page.getByRole("link", { name: "All apps" })).toHaveCount(1);
-  await page.getByRole("link", { name: "All apps" }).click();
+  await page.waitForURL(/\/b-systems\?company=bsystems$/);
+  await expect(page.locator(".app-header .app-nav a")).toHaveText(["Dashboard", "Daily report"]);
+  await expect(page.locator('.app-header a[href^="/accounting"]')).toHaveCount(0);
+  await page.locator(".app-header .app-nav a", { hasText: "Daily report" }).click();
+  await page.waitForURL(/\/b-systems\/daily-report\?company=bsystems$/);
+  await expect(page.locator(".app-header .app-nav a[aria-current='page']")).toHaveText("Daily report");
+  /* the old list's address only forwards now — to the same dashboard */
+  await page.goto("/apps/reports");
+  await page.waitForURL(/\/b-systems\?company=bsystems$/);
+  /* the way back is the launcher's grid icon, as from every app */
+  await page.locator("header a[href='/apps']").click();
   await page.waitForURL(LAUNCHER_URL);
 });
 

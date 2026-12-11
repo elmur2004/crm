@@ -19,6 +19,7 @@ import { StageBadge } from "@/components/shared/StageBadge";
 import { stageKey } from "@/components/bsystems/stageColors";
 import { NoAnswerBadge } from "@/components/shared/NoAnswerBadge";
 import { ArchiveButton } from "@/components/shared/ArchiveButton";
+import { LeadCompanyPanel } from "@/components/shared/LeadCompanyPanel";
 import { archiveMsgs } from "@/lib/i18n/dict/crm";
 import { GroupHistory } from "@/components/internal/GroupHistory";
 import { ProposalEditForm } from "@/components/shared/ProposalEditForm";
@@ -193,6 +194,10 @@ export async function BsLeadDetailBody({
           ) : null}
         </div>
       </div>
+
+      {/* ADR-113 — move it to ByteForce, or open it there too (the admin of
+          both companies only; the panel draws nothing for anybody else) */}
+      <LeadCompanyPanel viewer={access.user} lead={lead} from={ctx.brand} locale={locale} />
 
       {/* the identity card wears the lead's stage (a bar of its hue and its
           well behind the name — crm.css); visual only */}

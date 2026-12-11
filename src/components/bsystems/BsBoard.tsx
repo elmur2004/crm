@@ -32,6 +32,7 @@ import { TodayChip, useTodayFilter } from "@/components/shared/TodayChip";
 import { useCairoToday } from "@/components/shared/useCairoToday";
 import { NoAnswerBadge } from "@/components/shared/NoAnswerBadge";
 import { WhatsappChip } from "@/components/shared/WhatsappChip";
+import { CardArchiveButton } from "@/components/shared/CardArchiveButton";
 import { CountPill, useBoardDropAnimation, useBoardSensors } from "@/components/shared/BoardMotion";
 import { stageKey } from "./stageColors";
 import {
@@ -116,6 +117,13 @@ function LeadCardBody({
       {/* founder (phone): the card scrolls, THIS drags. Lives in the body so
           the DragOverlay clone is identical to the card it stands in for. */}
       <CardGrip drag={drag} label={t(common.dragHandle)} />
+      {/* ADR-112 — archive from the card: one click, Undo takes it back. In
+          the corner above the grip, never in the chip row (CardArchiveButton
+          says why). Not on a WON card: archiving a won deal takes its money off
+          the dashboards, so that stays a deliberate act on the lead page. */}
+      {lead.stage !== "won" ? (
+        <CardArchiveButton apiBase={apiBase} leadId={lead.id} leadName={lead.name} />
+      ) : null}
       <div className="bcard-name-row">
         <Link
           href={`${leadPathBase}/${lead.id}${leadQuery}`}

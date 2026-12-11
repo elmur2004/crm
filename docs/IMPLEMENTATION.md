@@ -4743,3 +4743,36 @@ lead to a non-admin through the CRM.
    - The website's `strict: false` does not narrow `!x.ok` on a boolean-discriminated union (one `=== false` in `tracking.ts`).
    - Tailwind v3's PostCSS plugin claims `@layer base`, so the vendored v4 reset sits in a layer named `landing-base`.
    - npm 10.9.2 crashes adding vitest to that lockfile; npm 11 does not, and npm 10's `npm ci` then installs it fine.
+
+## One dashboard, the Archive page, a lead in either company: eleven gotchas (2026-12-11, ADR-111–113)
+
+1. **The merged dashboard has two queries, not one.**
+   - `ctx.query` is the page's own query: `?company=<shell>`, plus `&show=` when a filter is on. The range picker and every same-page link build on it, so the filter survives a period change.
+   - A row's link and its task actions must use the row's own company: `leadHref(row.brand, …)` and `apiBaseFor(item.brand)`. A merged page has no single `apiBase`. `ctx.apiBase` is the first company's (`mergeDashboards` keeps the first part's `brand`); no widget that can show both companies' rows may use it.
+2. **The tile must open its app's first menu item** (ADR-095, `one-way.test.ts`). That is why the second-level `/apps/reports` list had to go rather than be skipped for some accounts.
+   - `reportsHrefFor` returns `reportsFor(user)[0]`, and the header's Reports menu is that same list.
+   - `/apps/reports` stays as a forward only, so `SECTIONS` no longer counts it as a page. The launcher integration test now expects the forward's target.
+3. **`nav.test.ts` reads page sources.** A page served for both companies must contain a literal `company === "byteforce"` branch, plus `narrowRoles(..., ...crmRolesFor(...))` for B-Systems. This holds even when both branches do the same thing, as on the Archive page.
+4. **A new CRM page needs three registrations:**
+   - the menu (`lib/crm/nav.ts`);
+   - the launcher integration test's route map (`launcher.integration.test.ts`), or every menu-item test fails with "no page for /b-systems/archive";
+   - the `SAME_PAGE` allowlist in `one-way.test.ts` for its search form, whose action is its own address.
+5. **The activity log has no payload, so direction lives in the trigger string.**
+   - The triggers are `moved_to_byteforce`, `moved_to_bsystems`, `copied_to_*` and `copied_from_*`.
+   - Each needs wording in BOTH `dict/daily-report.ts` (`BY_TRIGGER`) and `components/internal/historyPhrases.ts` (`TRIGGER_PHRASES`).
+   - `daily-report-phrases.test.ts` keeps an INVENTORY that fails on any trigger without a row.
+   - `createLead` takes a `trigger` option, so the twin's first history line says where it came from rather than "created".
+6. **`resolveAssignee` keeps the lead's own owner type under ByteForce.** ByteForce has no buckets, and `target.ownerType(lead)` returns its argument. A B-Systems lead owned by `internal` would keep `internal`, which is right. But a moved lead must not carry a B-Systems-only type across, so `ownerIn` writes `"internal"` for every lead that arrives at ByteForce.
+   - When `resolveAssignee` refuses (a B-Systems rep has no ByteForce role, or a deactivated account), it throws an `ApiError`. `ownerIn` catches only that, and the lead arrives unassigned. Any other error still fails the whole move.
+7. **`linkGroupId` is a group id, not a self-relation.**
+   - A foreign key from a lead to its twin would make restore order matter: the backup restores `lead` rows in one `createMany`, and a twin can sort before the lead it points at.
+   - The group id is the first lead's own id, a plain string with no constraint.
+   - The backup needs no change, because it exports every column of every model (`backup-models.test.ts` checks models, not columns), and an older backup restores with `linkGroupId` null.
+
+8. **A second write to a fresh lead breaks its Undo.** `createLead` fingerprints its undo entry on the row's `updatedAt`. The first draft of Also open created the twin and then set `linkGroupId` with a second `update`, which moved `@updatedAt`; `performUndo` would then answer 409 forever while the pill still offered it. The fix: `createLead` takes `linkGroupId` in its one insert, and Also open passes `undoable: false` (it writes two companies' books) and calls `invalidateUndo`, as Move does.
+9. **Lock the original first, then look for the twin.** Under READ COMMITTED, a statement sees what committed before it STARTED. Both actions begin their transaction with an `updateMany` on the original lead (Move with every condition it was judged on, Also open with `brand` and `archived`), which takes its row lock; a second click blocks there until the first commits, and the twin check that follows is a new statement, so it sees the first click's twin. A `count === 0` means the row changed in between: 409, nothing written. The integration test's last case forces that window with a one-shot spy on `db.$transaction`.
+
+10. **A card's centre is a tap target, so nothing destructive may sit there.** Playwright's `locator.click()` presses an element's centre, and so does a thumb. The board card is 198px wide; a fourth chip in `.bcard-chips` wrapped to its own line, and `margin-inline-start: auto` pushed it to the inline end, which spans the centre column (131-199px on a card 36-234px). `document.elementFromPoint` at the card's centre returned the Archive button on four of six cards, and four specs archived "Cairo Textiles" by opening it. The button now lives in the grip's gutter (`.bcard-archive`, absolutely placed, top inline-end). The same probe puts the centre on `.bcard-chips` or the Call chip.
+11. **Inline meta rows on the dashboard must wrap.** `.db-task-meta` was `inline-flex` without `flex-wrap`; with the company tag added, time + kind + company reached 252px at the 240px floor (`module-bar.spec`). The rule now wraps.
+
+- Last updated: 2026-12-11 (ADR-111–113)

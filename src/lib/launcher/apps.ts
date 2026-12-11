@@ -45,7 +45,9 @@ import { launcher as m, launcherReports as r } from "@/lib/i18n/dict/launcher";
 /** The launcher's own address (outside the proxy matcher — its page guard is
     the only wall, see lib/launcher/guard.ts). */
 export const LAUNCHER_PATH = "/apps";
-/** The one second-level screen: every report and dashboard, grouped. */
+/** The old second-level screen (every report, listed). ADR-111: the tile opens
+    the dashboard directly now, so this address only forwards a stale bookmark
+    to the reader's first report. */
 export const REPORTS_PATH = "/apps/reports";
 /** The Users app (founder 2026-11-08, and again 2026-11-14: "separate it …
     put it in a different app"). Its own page OUTSIDE every CRM — beside the
@@ -77,9 +79,13 @@ export interface LauncherTile {
 
 /* Founder answer 3, "Inside Accounting only": the accounting dashboard, the
    monthly P&L and the department profitability are pages of the Accounting
-   app and live in ITS menu (lib/accounting/nav.ts) — not here. This list is
-   the two CRM dashboards and the daily report, and nothing else. */
-export type ReportId = "bs-dashboard" | "bf-dashboard" | "daily-report";
+   app and live in ITS menu (lib/accounting/nav.ts) — not here.
+
+   ADR-111 (founder, 2026-12-11: "consolidate both of the dashboard into one
+   big dashboard … should always open into one dashboard") — the two company
+   dashboards are ONE now, so this list is the dashboard and the daily report,
+   and nothing else. */
+export type ReportId = "dashboard" | "daily-report";
 
 export interface ReportEntry {
   id: ReportId;
@@ -119,31 +125,20 @@ export function workingCompaniesFor(roles: Role[]): CrmCompany[] {
 export function reportsFor(user: LauncherBearer): ReportEntry[] {
   const roles = user.roles;
   const out: ReportEntry[] = [];
-  /* /b-systems under B-Systems renders the dashboard for the admin ONLY —
-     every other B-Systems role is redirected to its board (the page's own
-     `role !== "bsystems_admin"` bounce). */
+  /* ADR-111 — ONE dashboard. It covers every company the reader administers
+     (the page decides that with `isCompanyAdmin`), and every company admin
+     holds `bsystems_admin` — ByteForce's admin is `byteforce_staff` AND
+     `bsystems_admin` (lead-scope.ts) — so the B-Systems address always opens
+     for them: /b-systems under B-Systems bounces every role but the admin (the
+     page's own `role !== "bsystems_admin"` check), the same predicate as here. */
   if (roles.includes("bsystems_admin")) {
     out.push({
-      id: "bs-dashboard",
+      id: "dashboard",
       href: `/b-systems${crmQuery("bsystems")}`,
-      label: r.bsDashboard,
-      description: r.bsDashboardDesc,
+      label: r.dashboard,
+      description: isCompanyAdmin({ roles }, "byteforce") ? r.dashboardDescAll : r.dashboardDesc,
       group: "crm",
-      palette: "bsystems",
-    });
-  }
-  /* /b-systems under ByteForce is the ByteForce dashboard — the ByteForce
-     ADMIN's alone since the founder's "assigned leads only" (2026-11-08): it
-     shows company-wide figures, and the page bounces every other teammate to
-     his board. The SAME predicate the page runs (lead-scope.ts). */
-  if (companiesFor(roles).includes("byteforce") && isCompanyAdmin({ roles }, "byteforce")) {
-    out.push({
-      id: "bf-dashboard",
-      href: `/b-systems${crmQuery("byteforce")}`,
-      label: r.bfDashboard,
-      description: r.bfDashboardDesc,
-      group: "crm",
-      palette: "byteforce",
+      palette: "neutral",
     });
   }
   /* ONE daily report: it spans every company the account holds (ADR-081 —
@@ -163,15 +158,14 @@ export function reportsFor(user: LauncherBearer): ReportEntry[] {
   return out;
 }
 
-/** Where the Reports & Dashboards tile leads: the second-level screen when
-    there is a CHOICE to make, straight to the report when there is only one
-    (a sales rep's daily report — a list of one is a click that asks nothing),
-    and nowhere at all — no tile — when there is none. */
+/** Where the Reports & Dashboards tile leads. ADR-111 (founder: the tile
+    "should always open into one dashboard") — straight onto the FIRST report:
+    the dashboard for an admin, the daily report for everybody else. The app's
+    other page is one click away in its own menu (the shell header's
+    Dashboard · Daily report), so the tile is the door to the APP, opening on
+    its first menu item like every other tile. No tile when there is none. */
 export function reportsHrefFor(user: LauncherBearer): string | null {
-  const entries = reportsFor(user);
-  if (entries.length === 0) return null;
-  if (entries.length === 1) return entries[0]!.href;
-  return REPORTS_PATH;
+  return reportsFor(user)[0]?.href ?? null;
 }
 
 /** The tiles this account sees, in the founder's order. */

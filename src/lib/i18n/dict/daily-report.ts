@@ -107,6 +107,13 @@ export const dailyReport = {
   /* archiveMsgs.archive / .unarchive */
   archivedLead: { en: "Archived the lead", ar: "أرشف العميل المحتمل" },
   unarchivedLead: { en: "Unarchived the lead", ar: "ألغى أرشفة العميل المحتمل" },
+  /* ADR-113 — leadCompany.move* / .copy* (the lead page's company actions) */
+  movedToByteforce: { en: "Moved the lead to ByteForce", ar: "نقل العميل المحتمل إلى ByteForce" },
+  movedToBsystems: { en: "Moved the lead to B-Systems", ar: "نقل العميل المحتمل إلى B-Systems" },
+  copiedToByteforce: { en: "Also opened the lead in ByteForce", ar: "فتح العميل المحتمل في ByteForce أيضًا" },
+  copiedToBsystems: { en: "Also opened the lead in B-Systems", ar: "فتح العميل المحتمل في B-Systems أيضًا" },
+  copiedFromBsystems: { en: "Opened the lead from B-Systems", ar: "فتح العميل المحتمل من B-Systems" },
+  copiedFromByteforce: { en: "Opened the lead from ByteForce", ar: "فتح العميل المحتمل من ByteForce" },
   /* undoLabels.assigned — "Assigned {name} to {owner}" */
   assignedOwner: { en: "Assigned an owner", ar: "أسند مالكًا" },
   /* undoLabels.edited — "Edited {name}" */
@@ -200,6 +207,14 @@ const BY_TRIGGER: Record<string, Msg> = {
   no_answer_cleared: dailyReport.clearedNoAnswer,
   archived: dailyReport.archivedLead,
   unarchived: dailyReport.unarchivedLead,
+  /* ADR-113 — the company actions: the direction is in the trigger, because
+     ActivityLog carries no payload */
+  moved_to_byteforce: dailyReport.movedToByteforce,
+  moved_to_bsystems: dailyReport.movedToBsystems,
+  copied_to_byteforce: dailyReport.copiedToByteforce,
+  copied_to_bsystems: dailyReport.copiedToBsystems,
+  copied_from_bsystems: dailyReport.copiedFromBsystems,
+  copied_from_byteforce: dailyReport.copiedFromByteforce,
   assigned: dailyReport.assignedOwner,
   edit: dailyReport.editedDetails,
   deleted: dailyReport.deletedTheLead,

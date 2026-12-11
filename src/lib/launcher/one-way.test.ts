@@ -103,9 +103,11 @@ describe("every page has at most ONE menu-level way in", () => {
       for (const tile of launcherTilesFor(u)) {
         const menu = (menus[tile.id] ?? []).map(pageKey);
         if (tile.id === "reports") {
-          /* Reports & Dashboards: its "menu" is the list itself — the tile
-             opens the list, or the one report when there is only one */
-          expect(menu.length === 1 ? menu[0] : REPORTS_PATH, tile.href).toBe(pageKey(tile.href));
+          /* ADR-111 — Reports & Dashboards: its menu is the dashboard and the
+             daily report (the shell header draws it), and the tile opens the
+             FIRST of them — never the old list (REPORTS_PATH only forwards) */
+          expect(menu[0], tile.href).toBe(pageKey(tile.href));
+          expect(pageKey(tile.href)).not.toBe(REPORTS_PATH);
           continue;
         }
         if (menu.length === 0) continue; // the To-Do, data entry: one page, no menu
@@ -171,6 +173,7 @@ describe("the menu-level doors each persona is shown (the founder's table)", () 
       "/b-systems/leads?company=byteforce",
       "/b-systems/calendar?company=byteforce",
       "/b-systems/clients?company=byteforce",
+      "/b-systems/archive?company=byteforce", // ADR-112
     ]);
     expect(strip(m["crm-bsystems"])).toEqual([
       "/b-systems/crm?company=bsystems",
@@ -178,6 +181,7 @@ describe("the menu-level doors each persona is shown (the founder's table)", () 
       "/b-systems/calendar?company=bsystems",
       "/b-systems/won-leads?company=bsystems",
       "/b-systems/statements?company=bsystems",
+      "/b-systems/archive?company=bsystems",
     ]);
     expect(strip(m.partners)).toEqual([
       "/b-systems/partners-pipeline?company=bsystems",
@@ -215,9 +219,9 @@ describe("the menu-level doors each persona is shown (the founder's table)", () 
        (ADR-103: /users, outside the shell, with no company on it) */
     const doors = doorsFor(PERSONAS.founder!).get(USERS_PATH);
     expect(doors).toEqual([{ app: "users", kind: "tile" }]);
+    /* ADR-111 — one dashboard, then the daily report */
     expect(m.reports).toEqual([
       "/b-systems?company=bsystems",
-      "/b-systems?company=byteforce",
       "/b-systems/daily-report?company=bsystems",
     ]);
   });
@@ -227,6 +231,7 @@ describe("the menu-level doors each persona is shown (the founder's table)", () 
       "/b-systems/crm?company=bsystems",
       "/b-systems/calendar?company=bsystems",
       "/b-systems/won-leads?company=bsystems",
+      "/b-systems/archive?company=bsystems",
     ]);
     for (const name of ["agent", "partner"]) {
       const m = appMenusFor(PERSONAS[name]!);
@@ -238,6 +243,7 @@ describe("the menu-level doors each persona is shown (the founder's table)", () 
         "/b-systems/calendar?company=bsystems",
         "/b-systems/won-leads?company=bsystems",
         "/b-systems/payments?company=bsystems",
+        "/b-systems/archive?company=bsystems",
       ]);
       expect(doorsFor(PERSONAS[name]!).get(USERS_PATH)).toEqual([{ app: "users", kind: "tile" }]);
       /* his one report, which the Reports tile opens directly */
@@ -284,7 +290,8 @@ describe("every section page still has a way in — none orphaned", () => {
     ...staticPages(path.join(APP, "(bsystems)", "b-systems", "(app)"), ["b-systems"]),
     ...staticPages(path.join(APP, "(accounting)")),
     ...staticPages(path.join(APP, "(vault)")),
-    REPORTS_PATH,
+    /* (REPORTS_PATH left this list with ADR-111: it only forwards a stale
+       bookmark now — the tile opens the dashboard itself) */
     /* ADR-103 — the Users app, beside the launcher in the (home) group */
     USERS_PATH,
   ];
@@ -369,9 +376,10 @@ describe("the controls one-way-in removed are gone, not hidden", () => {
     expect(chrome).toMatch(/<span className="lx-brand">/);
   });
 
-  it("the launcher's way back from Reports & Dashboards is its one All apps link", () => {
+  it("ADR-111 — the old Reports & Dashboards list is only a forward now: no links of its own", () => {
     const code = read("src/app/(home)/apps/reports/page.tsx");
-    expect(code.match(/href=\{LAUNCHER_PATH\}/g)?.length).toBe(1);
+    expect(code).not.toMatch(/from "next\/link"/);
+    expect(code).toMatch(/redirect\(reportsHrefFor\(user\) \?\? LAUNCHER_PATH\)/);
     expect(LAUNCHER_PATH).toBe("/apps");
   });
 
@@ -404,6 +412,10 @@ const SAME_PAGE: Record<string, string[]> = {
   "src/components/internal/pages.tsx": ["/b-systems/crm"],
   "src/components/partners/pages.tsx": ["/b-systems/partners-pipeline"],
   "src/components/dashboard/RangePicker.tsx": ["/b-systems"],
+  /* ADR-111 — the one dashboard's company filter: All · B-Systems · ByteForce */
+  "src/components/dashboard/DashboardBody.tsx": ["/b-systems"],
+  /* ADR-112 — the Archive page's own search form and its Clear */
+  "src/app/(bsystems)/b-systems/(app)/archive/page.tsx": ["/b-systems/archive"],
   "src/app/(bsystems)/b-systems/(app)/agents/page.tsx": ["/b-systems/agents"],
   "src/app/(accounting)/accounting/clients/page.tsx": ["/accounting/clients"],
   "src/app/(accounting)/accounting/departments/page.tsx": ["/accounting/departments"],

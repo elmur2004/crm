@@ -14,6 +14,7 @@ import { countDelta, rateDelta, type Delta, type Rate } from "@/lib/dashboard/de
 import { internalDashboard, wonRecordFor, type InternalDashboard } from "./metrics";
 import { adminExternal, type AdminExternal } from "./bsystems-admin";
 import { leadScopeWhere, ownerNameOf, todoFor, type TodoItem, type TodoScope } from "./todo";
+import { mergeDashboards } from "./dashboard-merge";
 
 /* ============================================================================
    The Home — ONE service call, `dashboardFor`, for both companies.
@@ -112,6 +113,8 @@ export interface TeamRow {
 }
 
 export interface RecentWin {
+  /** ADR-111 — whose win it is (the one dashboard lists both companies') */
+  brand: Brand;
   id: string;
   leadId: string;
   name: string;
@@ -130,6 +133,8 @@ export interface RecentWin {
 }
 
 export interface ActivityRow {
+  /** ADR-111 — the lead's company, so the row links to the right CRM */
+  brand: Brand;
   id: string;
   at: Date;
   actorLabel: string;
@@ -144,8 +149,16 @@ export interface NeedsYou {
   pendingRegistrations: number;
 }
 
+/** ADR-111 — a task row tagged with its company: the checkbox posts to that
+    company's namespace and the one dashboard says whose it is. */
+export type DashboardTask = TodoItem & { brand: Brand };
+
 export interface DashboardData {
+  /** the company whose stage vocabulary the widgets read — for the one
+      dashboard, the first company held (B-Systems: its stages are a superset) */
   brand: Brand;
+  /** ADR-111 — every company these figures cover, in CRM_COMPANIES order */
+  brands: Brand[];
   scope: TodoScope;
   period: PeriodPair;
   now: Date;
@@ -160,7 +173,11 @@ export interface DashboardData {
   team: TeamRow[] | null;
   recentWins: RecentWin[];
   activity: ActivityRow[];
-  tasks: { today: TodoItem[]; todayCount: number; doneCount: number };
+  tasks: { today: DashboardTask[]; todayCount: number; doneCount: number };
+  /** ADR-111 — money still to come in, per company, because the two mean
+      different things: B-Systems' outstanding milestones, ByteForce's client
+      balance. Never summed into one figure. */
+  collect: Partial<Record<Brand, number>>;
   /** B-Systems admin only */
   external: AdminExternal | null;
   /** B-Systems admin only */
@@ -402,6 +419,7 @@ export async function dashboardFor(input: DashboardInput): Promise<DashboardData
 
   return {
     brand,
+    brands: [brand],
     scope,
     period,
     now,
@@ -415,13 +433,34 @@ export async function dashboardFor(input: DashboardInput): Promise<DashboardData
     recentWins,
     activity,
     tasks: {
-      today: tasks.today.slice(0, HOME_TASK_ROWS),
+      today: tasks.today.slice(0, HOME_TASK_ROWS).map((item) => ({ ...item, brand })),
       todayCount: tasks.today.length,
       doneCount: tasks.done.length,
     },
+    collect: { [brand]: snapshot.toBeCollected },
     external,
     needsYou,
   };
+}
+
+/* ------------------------------------------------- ADR-111 — one dashboard */
+
+/** The admin's ONE dashboard: every company they administer, each computed by
+    `dashboardFor` exactly as before — behind its own wall, with its own won
+    record — at ONE shared instant, then folded into one set of figures
+    (dashboard-merge.ts says how each figure combines). One company in, that
+    company's dashboard out, unchanged. */
+export async function dashboardForCompanies(input: {
+  brands: Brand[];
+  scope: TodoScope;
+  range: RangeKey;
+  now?: Date;
+}): Promise<DashboardData> {
+  const now = input.now ?? new Date();
+  const parts = await Promise.all(
+    input.brands.map((brand) => dashboardFor({ brand, scope: input.scope, range: input.range, now })),
+  );
+  return mergeDashboards(parts, { tasks: HOME_TASK_ROWS, activity: ACTIVITY_ROWS, wins: RECENT_WINS });
 }
 
 /* ---------------------------------------------------------------- W9 */
@@ -476,6 +515,7 @@ async function recentWinsFor(brand: Brand, scope: TodoScope, p: Period): Promise
       take: RECENT_WINS,
     });
     const legacyRows: RecentWin[] = legacy.map((w) => ({
+      brand,
       id: w.id,
       leadId: w.lead.id,
       name: w.lead.name,
@@ -491,6 +531,7 @@ async function recentWinsFor(brand: Brand, scope: TodoScope, p: Period): Promise
       const total = d.milestones.length;
       const next = d.milestones.find((m) => !m.completed);
       return {
+        brand,
         id: d.id,
         leadId: d.lead.id,
         name: d.lead.name,
@@ -534,6 +575,7 @@ async function recentWinsFor(brand: Brand, scope: TodoScope, p: Period): Promise
   return wins.map((w) => {
     const owed = w.lead.client?.toBeCollected ?? 0;
     return {
+      brand,
       id: w.id,
       leadId: w.lead.id,
       name: w.lead.name,
@@ -608,6 +650,7 @@ async function activityFor(brand: Brand, scope: TodoScope): Promise<ActivityRow[
   }
   rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
   return rows.slice(0, ACTIVITY_ROWS).map((row) => ({
+    brand,
     id: row.id,
     at: row.createdAt,
     actorLabel: row.actorLabel,

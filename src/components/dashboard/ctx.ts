@@ -15,7 +15,11 @@ export interface DashCtx {
   /** fill a {placeholder} template in the reader's language */
   f: (m: Msg, vars: Record<string, string | number>) => string;
   brand: Brand;
-  /** "?company=bsystems" */
+  /** ADR-111 — true when the figures cover more than one company: rows then
+      wear a small company tag, so the one dashboard says whose each one is */
+  merged: boolean;
+  /** this page's own query — "?company=bsystems" (+ "&show=…" when the one
+      dashboard is filtered to one company); the period links keep it */
   query: string;
   /** the API namespace the To-Do checkbox posts to */
   apiBase: string;
@@ -30,6 +34,7 @@ export interface DashCtx {
 export function makeCtx(opts: {
   locale: Locale;
   brand: Brand;
+  merged?: boolean;
   query: string;
   apiBase: string;
   period: PeriodPair;
@@ -43,6 +48,7 @@ export function makeCtx(opts: {
     f: (m, vars) =>
       formatMsg(m, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, String(v)])))[opts.locale],
     brand: opts.brand,
+    merged: opts.merged ?? false,
     query: opts.query,
     apiBase: opts.apiBase,
     curDates: formatCairoDateRange(current.from, current.to, opts.locale),

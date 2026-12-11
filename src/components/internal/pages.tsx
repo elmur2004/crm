@@ -65,6 +65,7 @@ import { callSheet } from "@/lib/i18n/dict/call";
 import { FilterPanel } from "@/components/shared/FilterPanel";
 import { SearchSwitchedNotice } from "@/components/shared/SearchSwitchedNotice";
 import { ArchiveButton } from "@/components/shared/ArchiveButton";
+import { LeadCompanyPanel } from "@/components/shared/LeadCompanyPanel";
 import { LeadEventPanel } from "./LeadEventPanel";
 import { InternalBoard, type InternalBoardLead } from "./InternalBoard";
 import { GroupHistory } from "./GroupHistory";
@@ -429,6 +430,10 @@ export async function LeadDetailBody({ ctx, leadId }: { ctx: InternalAppCtx; lea
           />
         </div>
       </div>
+
+      {/* ADR-113 — move it to B-Systems, or open it there too (the admin of
+          both companies only; the panel draws nothing for anybody else) */}
+      <LeadCompanyPanel viewer={access.user} lead={lead} from={ctx.brand} locale={locale} />
 
       {/* the identity card wears the lead's stage (crm.css); visual only */}
       <div className="card card--flush0" data-stage-key={stageKey(lead.stage)}>

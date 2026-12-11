@@ -939,3 +939,17 @@ the moment a failure is found; close them with a reference to the fixing commit/
 - Fix: `@media (pointer: coarse) { .undo-btn { min-block-size: 44px } }`, with
   the device sweep re-run.
 - Status: open
+
+## BUG-037 — 2026-12-11 — "deleting a WON lead cascades its whole financial trail" timed out once in a full vitest run (30s), and passed alone
+
+- Severity: minor (test flake; no product behaviour involved)
+- Where: `src/lib/services/bsystems.integration.test.ts:128`, "Confirm-win → milestone tab (V2 §4, trigger B-9) › deleting a WON lead cascades its whole financial trail (founder V4)". The full run says `Error: Test timed out in 30000ms` at 32,424ms.
+- Found by: TESTING Run 113, the third full run on the clean copy (`1 failed | 2302 passed | 3 skipped`).
+- Not caused by ADR-111–113:
+  - the same test passed in the two earlier full runs on the same schema (2298 and 2303 passed);
+  - between those runs and this one only stylesheets and the board cards' markup changed;
+  - nothing in this change touches lead deletion;
+  - re-run alone twice: `Tests  35 passed (35)` both times.
+- Suspect: load. The test deletes a won lead with its deal, milestones and statements in one cascade, against the embedded Postgres shared by the whole suite. 30s is the suite's default timeout.
+- Fix: measure the test's duration across several full runs. If it creeps toward 30s, give it an explicit timeout or slim its fixture.
+- Status: open

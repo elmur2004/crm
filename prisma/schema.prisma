@@ -158,6 +158,11 @@ model Lead {
      create path (audit data), and the data-entry role's own list reads it. */
   createdByUserId String?
   createdBy    User?      @relation("LeadCreator", fields: [createdByUserId], references: [id])
+  /* ADR-113 — the same person/company open in BOTH companies ("keep both"):
+     every lead of one link group carries the same value (the first lead's
+     id). A plain value, never a self-FK — the backup restore recreates lead
+     rows in one pass, in no particular order. NULL = never copied. */
+  linkGroupId  String?
   owner        User?      @relation("LeadOwner", fields: [ownerUserId], references: [id])
   salesRep     SalesRep?  @relation(fields: [salesRepId], references: [id])
   partner      Partner?   @relation(fields: [partnerId], references: [id])
@@ -180,6 +185,7 @@ model Lead {
   @@index([partnerId])
   @@index([createdByUserId])
   @@index([whatsappSentById]) // ADR-069 — a SET NULL FK: indexed like createdByUserId, so deleting an account never scans every lead
+  @@index([linkGroupId]) // ADR-113 — "the twin of this lead"
 }
 
 model FollowUp {

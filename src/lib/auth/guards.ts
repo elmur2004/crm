@@ -101,6 +101,19 @@ export async function requireCompanyAdmin(company: Brand): Promise<CurrentUser> 
   return user;
 }
 
+/** ADR-113 — moving a lead to the other company, or opening it there too, is a
+    decision about BOTH companies' books at once, so only an account that
+    administers both may make it (today: the founder). The same table
+    (lead-scope.ts) answers each half, so a future per-company admin role
+    narrows this without a change here. */
+export async function requireAdminOfBothCompanies(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!isCompanyAdminOf(user, "bsystems") || !isCompanyAdminOf(user, "byteforce")) {
+    throw new ApiError(403, "Only the admin of both companies can move a lead between them");
+  }
+  return user;
+}
+
 /* ---- ADR-066: the two MODULE walls ----------------------------------------
 
    Founder: "I want to have the ability to block some admins from acsessing

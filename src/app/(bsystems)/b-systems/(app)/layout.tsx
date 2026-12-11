@@ -19,6 +19,7 @@ import { requirePageRole } from "@/lib/auth/page-guards";
 import { bsRoleOrNull } from "@/lib/api/bsystems";
 import { CRM_ROLES, companiesFor, defaultCompanyFor } from "@/lib/crm/company";
 import { crmAppNameFor, crmNavFor, partnersNavFor } from "@/lib/crm/nav";
+import { reportsFor } from "@/lib/launcher/apps";
 import { tFor, type Msg } from "@/lib/i18n/core";
 import { getLocale } from "@/lib/i18n/server";
 import { nav, roles } from "@/lib/i18n/dict/crm";
@@ -104,6 +105,10 @@ export default async function BSystemsAppLayout({
   /* Partners & Agents — its own launcher app, B-Systems admin only; empty for
      every other role (its four pages are admin-only, so a link would bounce) */
   const partners = partnersNavFor(role).map((item) => ({ href: item.href, label: t(item.label) }));
+  /* ADR-111 — the Reports & Dashboards menu: the launcher's own list (the
+     same function the tile reads), so the header offers exactly the pages
+     this account can open — Dashboard · Daily report */
+  const reports = reportsFor(user).map((entry) => ({ href: entry.href, label: t(entry.label) }));
   if (companies.includes("bsystems") && role !== "bsystems_data_entry") {
     /* ADR-051: a data-entry account receives no notifications and is not
        granted the notifications endpoint — a bell that can only ever poll a
@@ -158,6 +163,7 @@ export default async function BSystemsAppLayout({
         <CrmShellNav
           navs={navs}
           partners={partners}
+          reports={reports}
           fallback={fallback}
           /* The sheet carries the header controls whose header twin is hidden
              at <=820px (LanguageToggle, ThemeToggle, Log out — see

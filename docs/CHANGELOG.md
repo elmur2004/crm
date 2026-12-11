@@ -2990,3 +2990,48 @@ You asked to push just the landing pages to the website repository (byteforce-v2
 - **The website:** 297 checks pass, and the production build succeeds.
 - **Together:** the landing pages' browser tests ran on the website, with every application sent to a test CRM. 11 of 12 passed, and the outcome screens matched what the CRM saved. The 12th ends by opening the CRM's sign-in page, which the website doesn't have.
 - **They look the same:** on all four pages, at desktop and phone sizes, every element on the website matched the CRM's original in position, size, font and colour.
+
+## 11 December 2026 — One dashboard, an Archive page, and a lead in either company or both (goes live with the next deploy)
+
+You asked for three things: one dashboard instead of two, an Archive button with an archive of its own, and a way to switch a lead between B-Systems and ByteForce, or keep it in both, without typing it twice.
+
+### One dashboard
+
+- **The Reports & Dashboards tile now opens the dashboard directly.** There is no list to choose from first.
+- **It covers both companies.** Leads, wins, money, the funnel, sources, the team, tasks and activity from B-Systems and ByteForce are added together on one page.
+- **A filter at the top: All companies · B-Systems · ByteForce.** Pick one to see that company alone. The page remembers the choice while you change the period.
+- **Every task, win and activity row shows which company it belongs to,** and opens in that company's CRM.
+- **Money still to collect stays as two figures:** B-Systems' outstanding milestones and ByteForce's client balances are different kinds of money, so they are not added together.
+- **The daily report** is in the header's Reports menu (Dashboard · Daily report).
+
+### Archive
+
+- **Every board card in both CRMs has an Archive button:** a small box icon in the card's top corner, above the drag handle, well away from where you tap to open the card. One click archives the lead; Undo brings it straight back.
+  - Won cards don't have it: archiving a won deal takes its money off the dashboard, so that stays on the lead's own page.
+- **A new Archive page, the last item in the CRM menu,** lists every archived lead, newest first, with a search box and an Unarchive button on each row.
+  - You see every archived lead of the company.
+  - Each salesperson sees only their own.
+- **Nothing is deleted.** An archived lead keeps all its details and history.
+
+### A lead in either company, or both
+
+On a lead's page, you (as the admin of both companies) now see two buttons.
+
+- **Move to ByteForce / Move to B-Systems.** The lead leaves this CRM and appears in the other one, with its whole history, follow-ups, meetings and proposals.
+  - It keeps its stage. B-Systems' Negotiation has no ByteForce equivalent, so it lands on Sending Proposals.
+  - It keeps its salesperson if that person works in the other company; otherwise it arrives unassigned for you to assign.
+  - A won lead, an archived lead, and an agent's or partner's lead cannot be moved.
+- **Also open in ByteForce / Also open in B-Systems.** The lead stays where it is, and a copy with the same name, phone, email and company details opens in the other CRM, starting at New.
+  - Each company then works and closes its own deal: one in each, or both.
+  - Each lead's page links to the other one.
+  - This works for won leads too, so a deal closed by one company can start in the other.
+- **Both buttons ask you to confirm first.** Undo cannot reverse either one, because each changes both companies' books at once.
+
+### Questions for you
+
+1. **The dashboard opens on All companies.** Is that the view you want first, or should it open on one company?
+2. **A lead opened in both companies counts as a new lead in each,** and a deal won in both counts as two wins on the combined dashboard. Is that right?
+3. **The Archive button on a card works in one click, without asking "Are you sure?",** because Undo brings it back. Do you want a confirmation?
+4. **The Leads page still has its "Archived" view.** Keep it, or remove it now that the Archive page exists?
+5. **Moving and opening a lead in the other company is only for you,** as the admin of both. Should anyone else be able to?
+6. **After "Also open", the two leads are separate.** Changing a phone number in one does not change the other. Should it?

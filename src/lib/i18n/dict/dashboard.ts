@@ -1,5 +1,6 @@
 import type { Msg } from "@/lib/i18n/core";
 import type { RangeKey } from "@/lib/dashboard/periods";
+import type { Brand } from "@/lib/pipeline-engine/constants";
 
 /* ============================================================================
    The Home — EVERY string the dashboard prints, in one dictionary.
@@ -25,6 +26,11 @@ import type { RangeKey } from "@/lib/dashboard/periods";
 
 export const dash = {
   eyebrowHome: { en: "HOME", ar: "الرئيسية" },
+  /* ADR-111 — the one dashboard: its eyebrow, and the company filter beside
+     the period (a same-page control, like the period itself) */
+  eyebrowAll: { en: "ALL COMPANIES", ar: "كل الشركات" },
+  showLabel: { en: "Company", ar: "الشركة" },
+  showAll: { en: "All companies", ar: "كل الشركات" },
   title: { en: "Home", ar: "الرئيسية" },
   welcome: { en: "Welcome back, {name}", ar: "مرحبًا بعودتك، {name}" },
   keyFigures: { en: "Key figures", ar: "الأرقام الرئيسية" },
@@ -199,6 +205,13 @@ export const dash = {
   eyebrowNow: { en: "NOW", ar: "الآن" },
   eyebrowAllTime: { en: "ALL TIME", ar: "منذ البداية" },
 } satisfies Record<string, Msg>;
+
+/** ADR-111 — the company tag on a row of the one dashboard, and the filter's
+    two single-company choices. The names stay Latin in Arabic, as everywhere. */
+export const companyNames: Record<Brand, Msg> = {
+  bsystems: { en: "B-Systems", ar: "B-Systems" },
+  byteforce: { en: "ByteForce", ar: "ByteForce" },
+};
 
 /* The range picker's presets, in menu order. */
 export const rangeLabels: Record<RangeKey, Msg> = {

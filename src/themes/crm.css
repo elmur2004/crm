@@ -639,3 +639,15 @@
   [data-assign-to] .field-input,
   [data-owner-picker] .field-input { min-block-size: 44px; }
 }
+
+/* ADR-112 / ADR-113 — the Archive page's search (its Search button and Clear
+   link) and the lead page's company strip (Move, Also open, Confirm, Cancel,
+   the twin's link) take the house 44px thumb target on a phone or a touch
+   screen. */
+@media screen and (max-width: 820px), screen and (pointer: coarse) {
+  .archive-search .btn--sm,
+  .archive-search .filter-reset,
+  .lead-company :is(.btn-primary, .btn-ghost, .chip-outline) {
+    min-block-size: 44px; display: inline-flex; align-items: center;
+  }
+}

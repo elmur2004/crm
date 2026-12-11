@@ -3,10 +3,10 @@ import { narrowRoles, requireCompanyPage } from "@/lib/auth/page-guards";
 import { crmEngineRole } from "@/lib/api/bsystems";
 import { isCompanyAdmin } from "@/lib/auth/lead-scope";
 import { crmHomeFor } from "@/lib/crm/nav";
-import { crmQuery, crmRolesFor } from "@/lib/crm/company";
+import { CRM_COMPANIES, crmQuery, crmRolesFor } from "@/lib/crm/company";
 import { parseRange } from "@/lib/dashboard/periods";
 import { getLocale } from "@/lib/i18n/server";
-import { DashboardBody } from "@/components/dashboard/DashboardBody";
+import { DashboardBody, parseShow } from "@/components/dashboard/DashboardBody";
 
 /* a page of Reports & Dashboards now (one way to each page) */
 export const metadata = { title: "Dashboard — Reports & Dashboards" };
@@ -21,17 +21,26 @@ export const metadata = { title: "Dashboard — Reports & Dashboards" };
    B-Systems admin, and are never queried under ByteForce.
 
    `?range=` is the period (This month by default); an unknown value renders
-   the default rather than an error, so a stale link still opens. */
+   the default rather than an error, so a stale link still opens.
+
+   ADR-111 — ONE DASHBOARD. Whichever company's address it is opened under, an
+   admin sees every company they ADMINISTER on one page (the same predicate,
+   `isCompanyAdmin`, that guards each company here), and `?show=` narrows it to
+   one of them. The guards below are unchanged: a reader who is not the admin
+   of the company in the URL is still bounced before anything is computed. */
 
 export default async function BSystemsHomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ company?: string; range?: string | string[] }>;
+  searchParams: Promise<{ company?: string; range?: string | string[]; show?: string | string[] }>;
 }) {
   const params = await searchParams;
   const { user, company, companies } = await requireCompanyPage(params.company);
   const range = parseRange(params.range);
   const locale = await getLocale();
+  /* ADR-111 — every company this reader administers, in the shell's order */
+  const adminOf = CRM_COMPANIES.filter((c) => companies.includes(c) && isCompanyAdmin(user, c));
+  const show = parseShow(params.show, adminOf);
 
   if (company === "byteforce") {
     /* Founder (2026-11-08, "assigned leads only") — the ByteForce dashboard
@@ -43,11 +52,14 @@ export default async function BSystemsHomePage({
     }
     return (
       <DashboardBody
-        company="byteforce"
+        shell="byteforce"
+        companies={adminOf}
+        show={show}
         scope={{ kind: "all" }}
         range={range}
         locale={locale}
         viewerName={user.name}
+        showBackup={adminOf.includes("bsystems")}
       />
     );
   }
@@ -68,7 +80,9 @@ export default async function BSystemsHomePage({
 
   return (
     <DashboardBody
-      company="bsystems"
+      shell="bsystems"
+      companies={adminOf}
+      show={show}
       scope={{ kind: "all" }}
       range={range}
       locale={locale}

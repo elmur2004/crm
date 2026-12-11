@@ -114,6 +114,11 @@ const DESTINATIONS: Record<string, { shell?: Loader; page: Loader }> = {
     shell: CRM_SHELL,
     page: () => import("@/app/(bsystems)/b-systems/(app)/payments/page"),
   },
+  /* ADR-112 — the Archive, last in every CRM menu with a board */
+  "/b-systems/archive": {
+    shell: CRM_SHELL,
+    page: () => import("@/app/(bsystems)/b-systems/(app)/archive/page"),
+  },
   "/b-systems/partners": {
     shell: CRM_SHELL,
     page: () => import("@/app/(bsystems)/b-systems/(app)/partners/page"),
@@ -343,10 +348,11 @@ describe("every tile a person is shown opens for that person — no redirect any
       signInAs(p);
       expect(await visit(entry.href), `${name} → ${entry.id} (${entry.href})`).toBeNull();
     }
-    /* and the Reports screen itself: shown to anyone with a report, and the
-       way back to the grid for anyone without one */
+    /* and the old Reports screen (ADR-111): only a forward now — to the
+       reader's first report, exactly where the tile goes, or back to the grid
+       for anyone without one */
     signInAs(p);
-    expect(await redirectOf(() => ReportsPage())).toBe(entries.length > 0 ? null : "/apps");
+    expect(await redirectOf(() => ReportsPage())).toBe(entries[0]?.href ?? "/apps");
   });
 
   it.each(NAMES)("%s: every item of every app menu he is shown opens — no redirect anywhere", async (name) => {

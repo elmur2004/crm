@@ -115,13 +115,63 @@ export const archiveMsgs = {
   archived: { en: "Archived", ar: "مؤرشف" },
   active: { en: "Active", ar: "نشط" },
   confirmArchive: {
-    en: "Archive this lead? It leaves the board and lists — restore it any time from the Archived view.",
-    ar: "أرشفة هذا العميل المحتمل؟ سيغادر اللوحة والقوائم — يمكن استعادته في أي وقت من عرض المؤرشف.",
+    en: "Archive this lead? It leaves the board and lists — restore it any time from the Archive.",
+    ar: "أرشفة هذا العميل المحتمل؟ سيغادر اللوحة والقوائم — يمكن استعادته في أي وقت من الأرشيف.",
   },
   archiveFailed: { en: "Could not archive the lead", ar: "تعذّرت أرشفة العميل المحتمل" },
   archivedNote: {
     en: "This lead is archived — unarchive it to make changes.",
     ar: "هذا العميل المحتمل مؤرشف — ألغِ الأرشفة لإجراء تغييرات.",
+  },
+  /* ADR-112 — the one-click Archive on a board card (no confirm: the Undo
+     button takes it back, and the Archive page lists it) */
+  archiveCardAria: { en: "Archive {name}", ar: "أرشفة {name}" },
+} satisfies Record<string, Msg>;
+
+/* ADR-113 — a lead in the other company: move it there, or open it there too */
+export const leadCompany = {
+  label: { en: "Company", ar: "الشركة" },
+  moveTo: { en: "Move to {company}", ar: "نقل إلى {company}" },
+  copyTo: { en: "Also open in {company}", ar: "فتحه في {company} أيضًا" },
+  confirmMove: {
+    en: "Move this lead to {company}? Its history, follow-ups and meetings go with it. Its owner stays if they work in {company}; otherwise it waits there unassigned.",
+    ar: "نقل هذا العميل المحتمل إلى {company}؟ ينتقل معه سجله ومتابعاته واجتماعاته. يبقى مالكه إن كان يعمل في {company}، وإلا ينتظر هناك بلا مالك.",
+  },
+  confirmCopy: {
+    en: "Open this lead in {company} too? {company} gets its own lead with the same details, starting at New — this one stays here as it is.",
+    ar: "فتح هذا العميل المحتمل في {company} أيضًا؟ يحصل {company} على عميل محتمل خاص به بنفس البيانات يبدأ من مرحلة جديد — ويبقى هذا هنا كما هو.",
+  },
+  confirm: { en: "Confirm", ar: "تأكيد" },
+  alsoIn: { en: "Also in {company}:", ar: "موجود أيضًا في {company}:" },
+  failed: { en: "Could not complete that — try again", ar: "تعذّر إتمام ذلك — حاول مرة أخرى" },
+  /* why Move is not offered (lead-company.ts moveRefusal) */
+  noMoveWon: {
+    en: "A won lead stays in the company that won it — Also open starts a deal in {company}.",
+    ar: "يبقى العميل المكسوب في الشركة التي كسبته — «فتحه في {company} أيضًا» يبدأ صفقة هناك.",
+  },
+  noMoveExternal: {
+    en: "An agent's or a partner's lead stays theirs — Also open lets {company} work it too.",
+    ar: "يبقى عميل الوكيل أو الشريك له — «فتحه في {company} أيضًا» يتيح لـ{company} العمل عليه كذلك.",
+  },
+  noMoveArchived: { en: "Unarchive this lead to move it.", ar: "ألغِ أرشفة هذا العميل المحتمل لنقله." },
+} satisfies Record<string, Msg>;
+
+/* ADR-112 — the Archive, a page of its own in each CRM's menu */
+export const archivePage = {
+  navItem: { en: "Archive", ar: "الأرشيف" },
+  title: { en: "Archive", ar: "الأرشيف" },
+  eyebrow: { en: "ARCHIVE", ar: "الأرشيف" },
+  sub: {
+    en: "Archived leads are off the board, the lists, the dashboard and the To-Do. Unarchive one to bring it back exactly as it was.",
+    ar: "العملاء المحتملون المؤرشفون خارج اللوحة والقوائم ولوحة المتابعة وقائمة المهام. ألغِ أرشفة أحدهم لإعادته كما كان تمامًا.",
+  },
+  empty: { en: "Nothing is archived.", ar: "لا يوجد شيء مؤرشف." },
+  noMatches: { en: "No archived lead matches that search.", ar: "لا يوجد عميل محتمل مؤرشف يطابق هذا البحث." },
+  archivedOn: { en: "Archived", ar: "تاريخ الأرشفة" },
+  count: { en: "Archived leads: {n}", ar: "العملاء المحتملون المؤرشفون: {n}" },
+  showingFirst: {
+    en: "Showing the newest {shown} of {total} — search to narrow it.",
+    ar: "يُعرض أحدث {shown} من {total} — ابحث لتضييق النتائج.",
   },
 } satisfies Record<string, Msg>;
 

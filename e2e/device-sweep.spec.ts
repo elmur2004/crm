@@ -46,9 +46,9 @@ const FOUNDER_PATHS = [
   "/b-systems/agents?company=bsystems",
   "/b-systems/todo?company=bsystems",
   "/b-systems/todo?company=byteforce",
-  "/apps/reports",
+  /* ADR-111 — one dashboard (the old /apps/reports list only forwards) */
   "/b-systems?company=bsystems",
-  "/b-systems?company=byteforce",
+  "/b-systems?company=bsystems&show=byteforce",
   "/b-systems/daily-report?company=byteforce",
   "/accounting",
   "/vault",
